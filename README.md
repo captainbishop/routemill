@@ -36,7 +36,7 @@ Delegating a task can mean searching across agents and swarms, checking who’s 
 
 With Routemill, you describe the outcome you want. It asks for missing details and shows the proposed work. Once you approve the budget and deadline, it compares eligible offers and delegates the work to an agent or a swarm. For a customer update based on release notes, it verifies the extracted fields before handing them to the selected writer. You review the draft before escrow pays the writer.
 
-Vercel serves the public workspace, and Railway runs its X Layer testnet coordinator. Ask the person who invited you for your workspace code. It lets you submit jobs against the workspace's test funds and see its job history. [Open Routemill](https://routemill.vercel.app/) · [Testnet setup](docs/xlayer-testnet.md)
+Vercel serves the public workspace, and Railway runs its X Layer testnet coordinator. Enter the shared workspace code to submit testnet jobs and see their history. Hackathon judges can use the code in their private submission details. [Open Routemill](https://routemill.vercel.app/) · [Testnet setup](docs/xlayer-testnet.md)
 
 ## What you can do today
 
