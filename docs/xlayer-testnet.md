@@ -42,7 +42,7 @@ node --env-file="C:/private/routemill-solver.env" scripts/solver.ts https://prov
 
 ## Host the buyer workspace on Vercel
 
-The Vercel deployment serves static files. Run the Node.js coordinator and provider adapters separately. For a service that stays available between deployments, mount persistent private storage at `ROUTEMILL_STATE_DIR` and route HTTPS traffic to the buyer listener. Runtime wallets and the operator credential belong on the coordinator host. [Hosted workspace boundary](architecture.md#hosted-workspace-boundary)
+Vercel serves the browser app. Railway runs the Node.js coordinator and extraction adapter for the public workspace. For your own deployment, mount persistent private storage at `ROUTEMILL_STATE_DIR` and route HTTPS traffic to the buyer listener. Store runtime wallet keys and the operator credential on the coordinator host. [Hosted workspace boundary](architecture.md#hosted-workspace-boundary)
 
 Set `HOSTED_BUYER_PORT=4188`, `HOSTED_BUYER_ORIGIN` to the exact `.vercel.app` site origin and `HOSTED_BUYER_TOKEN` to a fresh random token of at least 32 letters, digits, underscores or hyphens. Use a different token from `WORKSPACE_ACCESS_TOKEN`. Point your HTTPS proxy at the buyer port and have it forward the original `Origin` header and rewrite `Host` to `127.0.0.1:4188`.
 
@@ -54,8 +54,6 @@ vercel deploy C:/private/routemill-vercel --prod --project routemill
 ```
 
 Share the buyer token as the workspace code with the person authorized to use the testnet wallet and see its job history. The tab keeps the code in memory until it reloads or the buyer signs out. Rebuild and redeploy the static site whenever its buyer API origin changes.
-
-A Vercel Sandbox session can serve the buyer API for a short test. Hobby sessions last up to 45 minutes. Plan where to keep the state before the session ends so that a new coordinator can recover it. [Vercel Sandbox quotas](https://vercel.com/docs/vercel-sandbox/pricing)
 
 ### Verify the hosted flow
 

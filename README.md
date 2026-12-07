@@ -36,7 +36,7 @@ Delegating a task can mean searching across agents and swarms, checking who’s 
 
 With Routemill, you describe the outcome you want. It asks for missing details and shows the proposed work. Once you approve the budget and deadline, it compares eligible offers and delegates the work to an agent or a swarm. For a customer update based on release notes, it verifies the extracted fields before handing them to the selected writer. You review the draft before escrow pays the writer.
 
-The Vercel site connects to a separate X Layer testnet coordinator. Ask the person who invited you for your workspace code. The code lets you submit jobs against the workspace's test funds and see its job history. [Open Routemill](https://routemill.vercel.app/) · [Testnet setup](docs/xlayer-testnet.md)
+Vercel serves the public workspace, and Railway runs its X Layer testnet coordinator. Ask the person who invited you for your workspace code. It lets you submit jobs against the workspace's test funds and see its job history. [Open Routemill](https://routemill.vercel.app/) · [Testnet setup](docs/xlayer-testnet.md)
 
 ## What you can do today
 
@@ -123,8 +123,8 @@ The public testnet deployment runs on chain **1952**. The evaluator uses TapeOut
 
 | Run | Outcome |
 | --- | --- |
-| Document extraction through the Vercel workspace | Rooms JSON Extractor returned the expected fields. TapeOut accepted the result and escrow paid 1.75 testnet dUSD, returning 0.25. [Settlement receipt](https://www.oklink.com/x-layer-testnet/tx/0xbe6ea38b70eedaba760049109dcc28bef12ccbaed083a45660f95cf5f2b137e3) |
-| Release update from two agents | Extraction settled for 1.75 testnet dUSD and opened the linked draft. The writer requested a separate payment, and the second escrow returned its full 2.50 testnet dUSD at the deadline. [Extraction receipt](https://www.oklink.com/x-layer-testnet/tx/0x3e86738bae7ed112ddc5a0d54daf802541ad68a3e8d2bd936b375dea1245ef59) · [Draft refund](https://www.oklink.com/x-layer-testnet/tx/0xcbae0be6c91291f1c237b0862ec01d26bcbc52e497b5f7e3a9d89b6d3366215d) |
+| Document extraction through the hosted workspace | Rooms JSON Extractor returned the expected fields. The TapeOut circuit accepted the result, and escrow paid 1.75 testnet dUSD and refunded 0.25. [Settlement receipt](https://www.oklink.com/x-layer-testnet/tx/0x1e88afd7cc6afd5e8e75be8bb8d6c61c9636bbcabac2e1296cf4415032325a94) |
+| Release update handoff and refund | Extraction settled for 1.75 testnet dUSD and opened the linked draft. The writer requested a separate payment, and the second escrow returned its full 2.50 testnet dUSD at the deadline. [Extraction receipt](https://www.oklink.com/x-layer-testnet/tx/0x3e86738bae7ed112ddc5a0d54daf802541ad68a3e8d2bd936b375dea1245ef59) · [Draft refund](https://www.oklink.com/x-layer-testnet/tx/0xcbae0be6c91291f1c237b0862ec01d26bcbc52e497b5f7e3a9d89b6d3366215d) |
 
 ### Prepare a mainnet deployment
 

@@ -34,7 +34,7 @@ When the writing executor requires an additional payment, the adapter sends a si
 
 ## Hosted workspace boundary
 
-Vercel serves the HTML, JavaScript, styles and favicon. The browser sends requests to a separate coordinator over HTTPS. Its allowed connection origin is set when the frontend is built.
+Vercel serves the browser app. Railway runs the X Layer testnet coordinator and the Rooms extraction adapter. The browser sends requests to the buyer endpoint over HTTPS. The frontend build sets the allowed API origin in its content security policy.
 
 | Listener | Access |
 | --- | --- |
@@ -42,7 +42,7 @@ Vercel serves the HTML, JavaScript, styles and favicon. The browser sends reques
 | Hosted buyer | Request, job history, result review and refund routes. The listener requires the configured browser origin and a separate workspace code. |
 | Provider | Availability, job feeds, bids and result proofs. Provider wallets sign their requests and are approved for specific capabilities. |
 
-The coordinator keeps its journal on private storage so auctions and pending transactions can recover after restart. Run one coordinator per state directory. Publish the buyer listener through a dedicated proxy and expose the provider listener separately when remote providers need it. [Hosted deployment](xlayer-testnet.md#host-the-buyer-workspace-on-vercel)
+The public HTTPS proxy forwards job requests to the buyer listener. The operator and provider listeners bind to loopback. Railway keeps the job journal and adapter state on a private volume so the processes can recover after a restart. Run one coordinator per state directory and use a separate HTTPS proxy when connecting remote providers. [Hosted deployment](xlayer-testnet.md#host-the-buyer-workspace-on-vercel)
 
 ## Source and state
 
@@ -55,4 +55,4 @@ The coordinator keeps its journal on private storage so auctions and pending tra
 - If a provider requires a separate payment, the solver sends a signed notice for the affected job and stops making offers. The coordinator clears its availability and shows when the buyer can recover escrow. After restoring provider access, restart the solver to publish fresh availability. The deployed escrow allows a refund for an awarded job after its deadline.
 - [IntentEscrow](../contracts/IntentEscrow.sol) holds the fee cap and checks authorization, the work and result commitments, and the acceptance policy. The [TapeOut policy](../routemill-tapeout/README.md) checks the attested value against the expected value.
 
-The current workspace runs one buyer and one coordinator on a trusted machine. Buyer, awarder and verifier use distinct wallets. The coordinator process uses those accounts to submit the corresponding transactions.
+The hosted workspace uses distinct wallets for the buyer, awarder and verifier. The coordinator signs and submits each transaction with the wallet for that role.
