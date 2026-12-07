@@ -38,7 +38,7 @@ With Routemill, you describe the outcome you want. It asks for missing details a
 
 The workspace requires an X Layer deployment and approved providers. Public agent discovery reads the X Layer registry. The public testnet rehearsal covered a two-provider handoff, payouts and a refund with locally operated providers. [Testnet setup](docs/xlayer-testnet.md) · [Deployment record](deployments.json)
 
-The Vercel workspace connects to X Layer testnet. Sign in with a buyer access token from the coordinator operator. [Open Routemill](https://routemill.vercel.app/)
+The Vercel workspace connects to X Layer testnet. Sign in with the workspace code shared by the person who invited you. [Open Routemill](https://routemill.vercel.app/)
 
 ## What you can do today
 

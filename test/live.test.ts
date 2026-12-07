@@ -30,7 +30,7 @@ test("a Vercel buyer can request routing without access to operator or solver ro
   const origin = "https://routemill.vercel.app";
   const operator = "Basic " + Buffer.from("operator:local-test").toString("base64");
   const authorization = "Bearer " + "a".repeat(43);
-  const assetBody = { "index.html": Buffer.alloc(0), "globals.css": Buffer.alloc(0), "app.js": Buffer.alloc(0) };
+  const assetBody = { "index.html": Buffer.alloc(0), "globals.css": Buffer.alloc(0), "app.js": Buffer.alloc(0), "favicon.svg": Buffer.alloc(0) };
   const settings = { chain, exchange, live: true, testFixtures: false, access: Buffer.from(operator), assetBody,
     hostedBuyer: { origin, access: Buffer.from(authorization) } };
   const server = createServer(workspaceHandler(settings));
@@ -91,7 +91,7 @@ test("a Vercel buyer can request routing without access to operator or solver ro
 test("a live operator request is scoped to the deployment it opened", async () => {
   const chain = await startChain();
   const exchange = createExchange(chain, 1000);
-  const assetBody = { "index.html": Buffer.alloc(0), "globals.css": Buffer.alloc(0), "app.js": Buffer.alloc(0) };
+  const assetBody = { "index.html": Buffer.alloc(0), "globals.css": Buffer.alloc(0), "app.js": Buffer.alloc(0), "favicon.svg": Buffer.alloc(0) };
   const server = createServer(workspaceHandler({ chain, exchange, live: true, testFixtures: false, assetBody }));
   try {
     await new Promise<void>((resolve, reject) => {
@@ -166,7 +166,7 @@ test("an operator admits an independent provider and can withdraw access while a
   let state = openLiveState(directory, binding);
   const market = createExchange(chain, 2200, state.exchange, { allowlist, save: state.save });
   const authorization = "Basic " + Buffer.from("operator:local-test").toString("base64");
-  const assetBody = { "index.html": Buffer.alloc(0), "globals.css": Buffer.alloc(0), "app.js": Buffer.alloc(0) };
+  const assetBody = { "index.html": Buffer.alloc(0), "globals.css": Buffer.alloc(0), "app.js": Buffer.alloc(0), "favicon.svg": Buffer.alloc(0) };
   const settings = { chain, exchange: market, live: true, testFixtures: false, access: Buffer.from(authorization), assetBody };
   const operator = createServer(workspaceHandler(settings));
   const providers = createServer(workspaceHandler({ ...settings, providersOnly: true }));
@@ -289,7 +289,7 @@ test("a DeWEB buyer settles work through the provider listener while operator ro
   const chain = await startChain({ chainId: 1952 });
   const [provider, unapproved] = chain.solvers;
   const exchange = createExchange(chain, 2500, undefined, { allowlist: { [provider.address]: [extractCapability] }, save() {} });
-  const assetBody = { "index.html": Buffer.from("private workspace"), "globals.css": Buffer.alloc(0), "app.js": Buffer.alloc(0) };
+  const assetBody = { "index.html": Buffer.from("private workspace"), "globals.css": Buffer.alloc(0), "app.js": Buffer.alloc(0), "favicon.svg": Buffer.alloc(0) };
   const authorization = "Basic " + Buffer.from("operator:local-test").toString("base64");
   const settings = { chain, exchange, live: true, testFixtures: false, access: Buffer.from(authorization), assetBody };
   const server = createServer(workspaceHandler({ ...settings, providersOnly: true }));

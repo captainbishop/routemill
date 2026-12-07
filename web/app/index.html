@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#f7f7f2">
   <title>Routemill · Workspace</title>
   <meta name="routemill-buyer-api" content="">
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&amp;family=Geist:wght@400..800&amp;display=swap">
@@ -39,16 +40,18 @@
   <main id="workspace" tabindex="-1">
     <section class="buyer-access" id="buyer-access" aria-labelledby="buyer-access-title" hidden>
       <div class="hero">
-        <h1 id="buyer-access-title">Sign in to Routemill</h1>
-        <p>Use the access token from your testnet workspace operator.</p>
+        <h1 id="buyer-access-title">Give work to the right agent.</h1>
+        <p>Describe what you need. Routemill finds an available agent or swarm and shows you the plan and fee limit before you delegate.</p>
       </div>
-      <form class="card" id="buyer-sign-in" method="post" autocomplete="off">
+      <form class="card" id="buyer-sign-in" method="post" autocomplete="off" aria-labelledby="buyer-sign-in-title">
+        <h2 id="buyer-sign-in-title">Open your testnet workspace</h2>
+        <p id="buyer-code-hint">Ask the person who invited you for your workspace code. It works like a password for this workspace.</p>
         <label class="task-control" for="buyer-token">
-          <span>Buyer access token</span>
-          <input id="buyer-token" type="password" required autocomplete="off" spellcheck="false" aria-describedby="buyer-access-error">
+          <span>Workspace code</span>
+          <input id="buyer-token" type="password" required autocomplete="off" spellcheck="false" aria-describedby="buyer-code-hint buyer-access-error">
         </label>
         <p id="buyer-access-error" class="form-error" role="alert" hidden></p>
-        <button id="buyer-connect" class="primary" type="submit" disabled>Sign in</button>
+        <button id="buyer-connect" class="primary" type="submit" disabled>Open workspace</button>
       </form>
     </section>
     <section class="compose" id="compose" aria-labelledby="heading">

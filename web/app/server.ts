@@ -44,9 +44,9 @@ export async function startApplication({ port = 4176, providerPort, hostedBuyer,
     !/^[\w-]{32,}$/.test(hostedBuyer.token) || hostedBuyer.token === live.config.WORKSPACE_ACCESS_TOKEN)) {
     throw new Error("Hosted buyer access needs X Layer testnet, a separate port and token, and the site's exact Vercel or TapeKit HTTPS origin.");
   }
-  const [html, css, js] = await Promise.all(["index.html", "globals.css", "app.js"]
+  const [html, css, js, favicon] = await Promise.all(["index.html", "globals.css", "app.js", "favicon.svg"]
     .map((asset) => readFile(new URL(asset, import.meta.url))));
-  const assetBody = { "index.html": html, "globals.css": css, "app.js": js };
+  const assetBody = { "index.html": html, "globals.css": css, "app.js": js, "favicon.svg": favicon };
   const session = sessionDir ? (await import("../../test/fixtures/session.ts")).openSession(sessionDir) : undefined;
   const chain = await (live ? connectLiveChain(live.config) :
     import("../../test/fixtures/chain.ts").then(({ startChain }) => startChain({ xlayerFork, snapshot: session?.checkpoint?.chain }))).catch((error: unknown) => {

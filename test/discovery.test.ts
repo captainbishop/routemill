@@ -56,7 +56,7 @@ test("registry discovery can start an approval but only a connected wallet can r
   let saves = 0;
   const exchange = createExchange(chain, 2000, undefined, { allowlist: {}, save() { saves++; } });
   const access = "Basic " + Buffer.from("operator:local-discovery-test").toString("base64");
-  const assets = { "index.html": Buffer.alloc(0), "globals.css": Buffer.alloc(0), "app.js": Buffer.alloc(0) };
+  const assets = { "index.html": Buffer.alloc(0), "globals.css": Buffer.alloc(0), "app.js": Buffer.alloc(0), "favicon.svg": Buffer.alloc(0) };
   const settings = { chain, exchange, access: Buffer.from(access), live: true, testFixtures: false, assetBody: assets };
   const operator = createServer(workspaceHandler(settings));
   const providers = createServer(workspaceHandler({ ...settings, providersOnly: true }));

@@ -1265,22 +1265,23 @@ if (buyerApi) {
   $("compose").hidden = true;
   $("network").hidden = true;
   jobHistory.hidden = true;
-  $("environment-label").textContent = "Sign in required";
+  $("environment-label").textContent = "Testnet access";
   $("buyer-access").hidden = false;
   connect.disabled = false;
   signIn.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (connect.disabled) return;
     connect.disabled = true;
-    connect.textContent = "Signing in…";
+    connect.textContent = "Opening workspace…";
     setError(undefined, "buyer-access-error");
+    token.removeAttribute("aria-invalid");
     buyerToken = token.value.trim();
     try {
       const config = await api("/api/catalog", { signal: AbortSignal.timeout(8000) });
       if (config.testFixtures !== false || config.chainId !== 1952 || config.processorSource !== "xlayer-testnet" ||
         typeof config.sessionId !== "string" || !config.sessionId) {
         buyerToken = undefined;
-        setError("This address isn’t connected to an X Layer testnet workspace.", "buyer-access-error");
+        setError("This workspace isn’t connected to X Layer testnet.", "buyer-access-error");
         token.focus();
         return;
       }
@@ -1294,13 +1295,18 @@ if (buyerApi) {
       requestInput.focus();
     } catch (error) {
       buyerToken = undefined;
-      setError(error.status === 401 ? "Check your buyer access token." :
-        "Couldn’t reach the testnet workspace. Try again when it’s back online.", "buyer-access-error");
+      if (error.status === 401) token.setAttribute("aria-invalid", "true");
+      setError(error.status === 401 ? "That workspace code didn’t match. Check the code and try again." :
+        "Routemill couldn’t reach the workspace. Try again shortly.", "buyer-access-error");
       token.focus();
     } finally {
       connect.disabled = false;
-      connect.textContent = "Sign in";
+      connect.textContent = "Open workspace";
     }
+  });
+  token.addEventListener("input", () => {
+    token.removeAttribute("aria-invalid");
+    setError(undefined, "buyer-access-error");
   });
   $("buyer-sign-out").addEventListener("click", () => location.reload());
 } else {

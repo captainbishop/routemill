@@ -15,10 +15,11 @@ const output = join(await realpath(dirname(requested)), basename(requested));
 if (isRepositoryPath(output)) throw new Error("Choose an output folder outside the repository.");
 
 const source = new URL("../web/app/", import.meta.url);
-const [html, style, script] = await Promise.all([
+const [html, style, script, favicon] = await Promise.all([
   readFile(new URL("index.html", source), "utf8"),
   readFile(new URL("globals.css", source)),
   readFile(new URL("app.js", source)),
+  readFile(new URL("favicon.svg", source)),
 ]);
 const marker = '<meta name="routemill-buyer-api" content="">';
 if (!html.includes(marker)) throw new Error("The workspace template is missing its buyer API setting.");
@@ -29,11 +30,13 @@ const files: [string, string | Buffer][] = [
   [join(site, "app.js"), script],
   [join(site, "styles.css"), style],
   [join(site, "index.html"), page],
+  [join(site, "favicon.svg"), favicon],
 ];
 if (vercel) {
   const contentSecurityPolicy = [
     "default-src 'none'",
     "script-src 'self'",
+    "img-src 'self'",
     "style-src 'self' https://fonts.googleapis.com",
     "font-src https://fonts.gstatic.com",
     "connect-src " + api.origin,

@@ -51,7 +51,7 @@ npm run build:vercel -- https://buyer.example.com C:/private/routemill-vercel
 vercel deploy C:/private/routemill-vercel --prod --project routemill
 ```
 
-Give the buyer token only to the person authorized to use the testnet buyer wallet and see its job history. The tab keeps the token in memory until it reloads or the buyer signs out. The coordinator needs to keep running and retain its private state between restarts. If you use a temporary HTTPS tunnel, rebuild and redeploy the site when the tunnel gets a new address.
+Share the buyer token as the workspace code with the person authorized to use the testnet wallet and see its job history. The tab keeps the code in memory until it reloads or the buyer signs out. The coordinator needs to keep running and retain its private state between restarts. If you use a temporary HTTPS tunnel, rebuild and redeploy the site when the tunnel gets a new address.
 
 ## Publish the workspace on TapeOut DeWEB
 
