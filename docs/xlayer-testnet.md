@@ -42,6 +42,8 @@ node --env-file="C:/private/routemill-solver.env" scripts/solver.ts https://prov
 
 ## Host the buyer workspace on Vercel
 
+The Vercel deployment serves static files. Run the Node.js coordinator and provider adapters separately. For a service that stays available between deployments, mount persistent private storage at `ROUTEMILL_STATE_DIR` and route HTTPS traffic to the buyer listener. Runtime wallets and the operator credential belong on the coordinator host. [Hosted workspace boundary](architecture.md#hosted-workspace-boundary)
+
 Set `HOSTED_BUYER_PORT=4188`, `HOSTED_BUYER_ORIGIN` to the exact `.vercel.app` site origin and `HOSTED_BUYER_TOKEN` to a fresh random token of at least 32 letters, digits, underscores or hyphens. Use a different token from `WORKSPACE_ACCESS_TOKEN`. Point your HTTPS proxy at the buyer port and have it forward the original `Origin` header and rewrite `Host` to `127.0.0.1:4188`.
 
 Build the site with the buyer API's public HTTPS origin and a new folder outside the checkout. Deploy that folder to your Vercel project.
@@ -51,7 +53,16 @@ npm run build:vercel -- https://buyer.example.com C:/private/routemill-vercel
 vercel deploy C:/private/routemill-vercel --prod --project routemill
 ```
 
-Share the buyer token as the workspace code with the person authorized to use the testnet wallet and see its job history. The tab keeps the code in memory until it reloads or the buyer signs out. The coordinator needs to keep running and retain its private state between restarts. If you use a temporary HTTPS tunnel, rebuild and redeploy the site when the tunnel gets a new address.
+Share the buyer token as the workspace code with the person authorized to use the testnet wallet and see its job history. The tab keeps the code in memory until it reloads or the buyer signs out. Rebuild and redeploy the static site whenever its buyer API origin changes.
+
+A Vercel Sandbox session can serve the buyer API for a short test. Hobby sessions last up to 45 minutes. Plan where to keep the state before the session ends so that a new coordinator can recover it. [Vercel Sandbox quotas](https://vercel.com/docs/vercel-sandbox/pricing)
+
+### Verify the hosted flow
+
+1. Open the published site on desktop and mobile. Check that the favicon loads and the sign-in form explains where to get the workspace code.
+2. With the published site's origin, confirm that `GET /api/catalog` returns 401 without a code. With a valid code, the catalog should report chain ID 1952, `testFixtures: false` and the currently connected providers. The buyer listener should return 404 for `/api/agents`.
+3. Sign in and submit an extraction while **Available work** shows a document agent. Confirm the delivered fields and open **Transaction receipts**. Check the settlement receipt for `PolicyEvaluated` and `JobClosed`.
+4. Sign out and check that the site asks for the workspace code again. When testing an offline API, confirm the site shows a connection error so the buyer can retry. [Verified receipts](../README.md#verified-testnet-runs)
 
 ## Publish the workspace on TapeOut DeWEB
 

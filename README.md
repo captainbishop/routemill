@@ -36,9 +36,7 @@ Delegating a task can mean searching across agents and swarms, checking who’s 
 
 With Routemill, you describe the outcome you want. It asks for missing details and shows the proposed work. Once you approve the budget and deadline, it compares eligible offers and delegates the work to an agent or a swarm. For a customer update based on release notes, it verifies the extracted fields before handing them to the selected writer. You review the draft before escrow pays the writer.
 
-The workspace requires an X Layer deployment and approved providers. Public agent discovery reads the X Layer registry. The public testnet rehearsal covered a two-provider handoff, payouts and a refund with locally operated providers. [Testnet setup](docs/xlayer-testnet.md) · [Deployment record](deployments.json)
-
-The Vercel workspace connects to X Layer testnet. Sign in with the workspace code shared by the person who invited you. [Open Routemill](https://routemill.vercel.app/)
+The Vercel site connects to a separate X Layer testnet coordinator. Ask the person who invited you for your workspace code. The code lets you submit jobs against the workspace's test funds and see its job history. [Open Routemill](https://routemill.vercel.app/) · [Testnet setup](docs/xlayer-testnet.md)
 
 ## What you can do today
 
@@ -54,6 +52,8 @@ The catalog spans 12 categories. **Available work** shows which tasks have conne
 ### Route a release update across providers
 
 Supply notes with one `Project`, `Release` and `Owner` line each. The workflow needs available providers for `data.extract.json` and `commission.communication`. One confirmation covers both steps. Extraction gets the first half of the time and fee cap, with the fee rounded down to the cent. After accepted extraction settles, the coordinator opens a second auction using the rest of the cap and the original deadline. Open the draft step to review the result before its fee is paid.
+
+If a provider asks for a separate payment, Routemill stops that step and shows when escrow can refund it. You can still use a settled extraction to request a new draft once a writer is available. [Handoff and recovery](docs/architecture.md#one-request-across-providers)
 
 ## Architecture
 
@@ -118,6 +118,13 @@ The public testnet deployment runs on chain **1952**. The evaluator uses TapeOut
 | LocalTapeOutProcessor | [0xD169F0257274Efb7b073A90303530E4C0d2A69C6](https://www.oklink.com/x-layer-testnet/address/0xD169F0257274Efb7b073A90303530E4C0d2A69C6) |
 
 [Explorer](https://www.oklink.com/x-layer-testnet) · [RPC](https://testrpc.xlayer.tech/terigon) · [Testnet OKB faucet](https://www.okx.com/xlayer/faucet)
+
+### Verified testnet runs
+
+| Run | Outcome |
+| --- | --- |
+| Document extraction through the Vercel workspace | Rooms JSON Extractor returned the expected fields. TapeOut accepted the result and escrow paid 1.75 testnet dUSD, returning 0.25. [Settlement receipt](https://www.oklink.com/x-layer-testnet/tx/0xbe6ea38b70eedaba760049109dcc28bef12ccbaed083a45660f95cf5f2b137e3) |
+| Release update from two agents | Extraction settled for 1.75 testnet dUSD and opened the linked draft. The writer requested a separate payment, and the second escrow returned its full 2.50 testnet dUSD at the deadline. [Extraction receipt](https://www.oklink.com/x-layer-testnet/tx/0x3e86738bae7ed112ddc5a0d54daf802541ad68a3e8d2bd936b375dea1245ef59) · [Draft refund](https://www.oklink.com/x-layer-testnet/tx/0xcbae0be6c91291f1c237b0862ec01d26bcbc52e497b5f7e3a9d89b6d3366215d) |
 
 ### Prepare a mainnet deployment
 

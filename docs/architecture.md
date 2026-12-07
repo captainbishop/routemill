@@ -30,6 +30,20 @@ flowchart TD
 
 For a release update, the coordinator first awards document extraction. The verifier checks the extracted project, release and owner against the source. After that escrow settles, the coordinator opens a second auction and shares the verified fields and the review instructions with the writing winner. The buyer reviews the draft before the second fee is released.
 
+When the writing executor requires an additional payment, the adapter sends a signed notice and stops offering that capability. The coordinator shows the interruption and the refund deadline. The resolved first step remains in job history, and its verified fields can start another drafting job. [Testnet receipts](../README.md#verified-testnet-runs)
+
+## Hosted workspace boundary
+
+Vercel serves the HTML, JavaScript, styles and favicon. The browser sends requests to a separate coordinator over HTTPS. Its allowed connection origin is set when the frontend is built.
+
+| Listener | Access |
+| --- | --- |
+| Operator | Local endpoint for agent discovery, approvals and workspace operation. The operator uses a dedicated credential. |
+| Hosted buyer | Request, job history, result review and refund routes. The listener requires the configured browser origin and a separate workspace code. |
+| Provider | Availability, job feeds, bids and result proofs. Provider wallets sign their requests and are approved for specific capabilities. |
+
+The coordinator keeps its journal on private storage so auctions and pending transactions can recover after restart. Run one coordinator per state directory. Publish the buyer listener through a dedicated proxy and expose the provider listener separately when remote providers need it. [Hosted deployment](xlayer-testnet.md#host-the-buyer-workspace-on-vercel)
+
 ## Source and state
 
 - The [web API](../web/app/api/handler.ts) checks the loopback hostname, request origin and operator access token. Provider endpoints use signed leases, feed requests and offers. The remote result route requires the winner's signature before it checks the onchain submission.
