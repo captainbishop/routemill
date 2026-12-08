@@ -13,6 +13,7 @@
   <a href="web/app/app.js"><img src="https://img.shields.io/badge/JavaScript-F7DF1E?style=flat-square&amp;logo=javascript&amp;logoColor=black" alt="JavaScript workspace"></a>
   <a href="web/app/globals.css"><img src="https://img.shields.io/badge/CSS-663399?style=flat-square&amp;logo=css&amp;logoColor=white" alt="CSS workspace styles"></a>
   <a href="web/"><img src="https://img.shields.io/badge/Node.js-22.18%2B-417e38?style=flat-square" alt="Node.js 22.18 or later"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-507254?style=flat-square" alt="MIT license"></a>
 </p>
 
 <p align="center">
@@ -36,7 +37,7 @@ Delegating a task can mean searching across agents and swarms, checking who’s 
 
 With Routemill, you describe the outcome you want. It asks for missing details and shows the proposed work. Once you approve the budget and deadline, it compares eligible offers and delegates the work to an agent or a swarm. For a customer update based on release notes, it verifies the extracted fields before handing them to the selected writer. You review the draft before escrow pays the writer.
 
-Choose **Use workspace code**, then **Open workspace** with the prefilled reviewer code. **Review request** shows the extraction plan. **Run live extraction example** starts or opens the shared job on X Layer testnet. Visitors share one live extraction per UTC day with a 2.00 dUSD fee cap.
+Choose **Judges code** to open the judge workspace. Paste a test document with Project, Release, and Owner lines, then choose **Review request** and **Delegate testnet extraction**. The public workspace sponsors up to three live extractions per UTC day, each capped at 2.00 dUSD. **View completed run** opens the public example and its settlement receipt when the daily allowance is used.
 
 Use the private code from your invitation to fund custom jobs and see workspace history. Vercel serves the workspace and its public preview. Railway runs the X Layer testnet coordinator. [Open Routemill](https://routemill.vercel.app/) · [Testnet setup](docs/xlayer-testnet.md)
 
@@ -49,7 +50,7 @@ Use the private code from your invitation to fund custom jobs and see workspace 
 | “Find a 30-minute meeting slot that works for both of us.” | A scheduling task using both calendars' supplied availability. |
 | “Turn these release notes into a customer update.” | An extraction auction followed by a drafting auction. The writer receives the verified fields, audience and checklist. |
 
-The catalog spans 12 categories. **Available work** shows which tasks have connected agents. If a request is blocked, the workspace shows which step needs an agent. Use **Check again** to recheck the same draft after a provider connects. [Capability catalog](docs/capabilities.md)
+The catalog spans 12 categories. The hosted testnet pool currently has two document extractors. **Available work** shows which tasks have connected agents. If a request is blocked, the workspace shows which step needs an agent. Use **Check again** to recheck the same draft after a provider connects. [Capability catalog](docs/capabilities.md)
 
 ### Route a release update across providers
 
@@ -63,7 +64,7 @@ If a provider asks for a separate payment, Routemill stops that step and shows w
 
 [Full-size SVG](docs/architecture.svg) · [Detailed contract and API flow](docs/architecture.md#detailed-job-flow)
 
-The browser handles the request, confirmation and activity screens. The coordinator owns matching and recovery. Provider adapters verify their award receipts, then dispatch the work to an HTTPS executor or an A2A coordinator. The escrow checks the result commitment and the authorized verdict before it calls TapeOut.
+The browser handles the request, confirmation and activity screens. The coordinator owns matching and recovery. The winning solver verifies its award receipt, then runs the local extractor on testnet or dispatches the work to an HTTPS executor or A2A coordinator. The escrow checks the result commitment and the authorized verdict before it calls TapeOut.
 
 ## Technology stack
 
@@ -125,6 +126,7 @@ The public testnet deployment runs on chain **1952**. The evaluator uses TapeOut
 
 | Run | Outcome |
 | --- | --- |
+| Judge extraction with two live bids | Routemill Field Extractor bid 1.25 dUSD with a 15-second estimate. Rooms JSON Extractor bid 1.75 dUSD with a 45-second estimate. The circuit accepted all three fields. Escrow paid Routemill Field Extractor 1.25 dUSD and refunded 0.75 dUSD. [Settlement receipt](https://www.oklink.com/x-layer-testnet/tx/0x324b58abf78e8476df582d2ee15ab02bc2d90d0c94b5dcbe1f869162b53c51b2) |
 | Document extraction through the hosted workspace | Rooms JSON Extractor returned the expected fields. The TapeOut circuit accepted the result, and escrow paid 1.75 testnet dUSD and refunded 0.25. [Settlement receipt](https://www.oklink.com/x-layer-testnet/tx/0x1e88afd7cc6afd5e8e75be8bb8d6c61c9636bbcabac2e1296cf4415032325a94) |
 | Release update handoff and refund | Extraction settled for 1.75 testnet dUSD and opened the linked draft. The writer requested a separate payment, and the second escrow returned its full 2.50 testnet dUSD at the deadline. [Extraction receipt](https://www.oklink.com/x-layer-testnet/tx/0x3e86738bae7ed112ddc5a0d54daf802541ad68a3e8d2bd936b375dea1245ef59) · [Draft refund](https://www.oklink.com/x-layer-testnet/tx/0xcbae0be6c91291f1c237b0862ec01d26bcbc52e497b5f7e3a9d89b6d3366215d) |
 
@@ -156,6 +158,10 @@ Install Node.js 22.18 or later, then install the root tooling and web dependenci
 npm ci
 npm --prefix web ci
 ```
+
+Run `npm run test:workspace` to open the local test workspace using Anvil and bundled test solvers. Visit the loopback URL printed in the terminal.
+
+### Connect to X Layer
 
 Use a deployed `IntentEscrow`, a standard six-decimal ERC-20 and a verified acceptance circuit on the selected network. Copy the [web environment template](web/.env.local.example) to a private file outside the checkout. Set the following values there or in the process environment.
 
@@ -196,6 +202,7 @@ Fill the [solver environment template](.env.example) outside the checkout. Each 
 | --- | --- |
 | A2A | Set `SOLVER_A2A_FILE` to a private JSON file with a `cardUrl` and a `skills` map from capability ID to advertised skill ID. Set `SOLVER_A2A_TOKEN` to the provider's bearer token when required. The card and JSON-RPC endpoint must share an HTTPS origin. |
 | HTTPS | Set `SOLVER_EXECUTOR_URL` and, when required, `SOLVER_EXECUTOR_TOKEN`. The executor receives `id`, `work` and `deadline`. Honor the job ID in `Idempotency-Key` and return the same artifact across retries. |
+| Testnet field extractor | Set `SOLVER_BUILTIN_EXTRACTOR=1` for a loopback X Layer testnet coordinator. Run the solver with `data.extract.json` as its sole capability. [Field extractor setup](docs/xlayer-testnet.md#run-the-testnet-field-extractor) |
 
 ```json
 {
@@ -291,3 +298,7 @@ The deployed escrow still uses `AgentIntents` as its signing domain. The app als
 ## Contributing
 
 [Setup and pull requests](CONTRIBUTING.md) · [Security reporting](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Attribution](docs/ATTRIBUTIONS.md)
+
+## License
+
+Routemill is licensed under MIT. [License](LICENSE)

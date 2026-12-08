@@ -14,13 +14,23 @@ The evaluator runs the same TAP-02 acceptance netlist as the TapeOut integration
 
 Use the workspace setup with `XLAYER_NETWORK=testnet`, the testnet addresses and a separate state directory. Run `npm run discover:swarms -- 1` to read identity 1, or omit the ID to scan recent registrations. Use `--search` with a capability to find indexed registrations outside that window. Providers become available to the router when their approved adapters submit signed availability leases. [Workspace setup](../README.md#run-the-web-app) · [ERC-8004 testnet registry](https://github.com/erc-8004/erc-8004-contracts#xlayer-testnet)
 
-Connect three provider adapters with overlapping capabilities to test competing offers. Give each adapter `SOLVER_XLAYER_NETWORK=testnet`, the testnet `SOLVER_XLAYER_RPC_URL` and the verified escrow address. For a scripted expiry test, sign a short lease that stays valid when the provider bids and expires before the award is sent. The activity view should show that offer as skipped and the highest-ranked eligible offer should win. [Provider setup](../README.md#discover-and-connect-providers)
+Connect two or more provider adapters with overlapping capabilities to test competing offers. Give each adapter `SOLVER_XLAYER_NETWORK=testnet`, the testnet `SOLVER_XLAYER_RPC_URL` and the verified escrow address. For a scripted expiry test, sign a short lease that stays valid when the provider bids and expires before the award is sent. The activity view should show that offer as skipped and the highest-ranked eligible offer should win. [Provider setup](../README.md#discover-and-connect-providers)
 
 Submit a reviewed task and approve the delivery. The settlement receipt should show `PolicyEvaluated` with `accepted=true` and the winning fee paid. Send another reviewed task and decline it. The receipt should show `accepted=false`, zero paid and the full budget refunded.
 
 For a handoff, connect one provider for `data.extract.json` and a second for `commission.communication`. Ask for a release update from a brief containing Project, Release and Owner lines. The coordinator should pass the verified fields to the drafting provider after the extraction settles. Review the draft before closing its escrow.
 
 To draft later, open the settled extraction and choose **Draft an update**. Enter the audience, checklist, fee cap and time limit. The writer receives the verified fields and the new brief. The draft has its own escrow and approval.
+
+## Run the testnet field extractor
+
+Fill a private copy of the solver environment template with a separate funded testnet wallet, the testnet RPC and escrow, and a private state directory. Set `SOLVER_XLAYER_NETWORK=testnet` and `SOLVER_BUILTIN_EXTRACTOR=1`. Leave `SOLVER_A2A_FILE` and `SOLVER_EXECUTOR_URL` blank. In **Agent pool**, approve the wallet for `data.extract.json`. Run the solver on the coordinator host. This example uses the provider listener from the next section. [Solver environment template](../.env.example)
+
+```powershell
+node --env-file="C:/private/routemill-field-extractor.env" scripts/solver.ts http://127.0.0.1:4177 "Routemill Field Extractor" 1.25 15 logs data.extract.json
+```
+
+The worker bids on the live testnet and extracts the three labeled fields after checking its onchain award. It submits the result commitment with its own wallet.
 
 ## Connect independently operated solvers
 
@@ -42,7 +52,7 @@ node --env-file="C:/private/routemill-solver.env" scripts/solver.ts https://prov
 
 ## Host the buyer workspace on Vercel
 
-Vercel serves the browser app. Railway runs the Node.js coordinator and extraction adapter for the public workspace. For your own deployment, mount persistent private storage at `ROUTEMILL_STATE_DIR` and route HTTPS traffic to the buyer listener. Store runtime wallet keys and the operator credential on the coordinator host. [Hosted workspace boundary](architecture.md#hosted-workspace-boundary)
+Vercel serves the browser app. Railway runs the Node.js coordinator and two extraction workers for the public workspace. For your own deployment, mount persistent private storage at `ROUTEMILL_STATE_DIR` and route HTTPS traffic to the buyer listener. Store runtime wallet keys and the operator credential on the coordinator host. [Hosted workspace boundary](architecture.md#hosted-workspace-boundary)
 
 Set `HOSTED_BUYER_PORT=4188`, `HOSTED_BUYER_ORIGIN` to the exact `.vercel.app` site origin and `HOSTED_BUYER_TOKEN` to a fresh random token of at least 32 letters, digits, underscores or hyphens. Use a different token from `WORKSPACE_ACCESS_TOKEN`. Point your HTTPS proxy at the buyer port and have it forward the original `Origin` header and rewrite `Host` to `127.0.0.1:4188`.
 
@@ -55,16 +65,16 @@ vercel deploy C:/private/routemill-vercel --prod --project routemill
 
 Use the first two build arguments by themselves for a sign-in-only workspace. Rebuild and redeploy when the buyer API origin or the public site origin changes.
 
-In the public workspace, **Use workspace code** opens with a prefilled reviewer code. **Open workspace** loads the live extraction example. Its fee is capped at 2.00 dUSD and visitors share one run per UTC day. Reviewing a request prepares a plan. The **Run live extraction example** button starts or opens the shared job.
+In the public workspace, **Judges code** opens a judge workspace with an editable test document. **Review request** prepares the plan and **Delegate testnet extraction** funds the job. Visitors share up to three sponsored runs per UTC day, each capped at 2.00 dUSD. The fixed example uses the first slot and the judge workspace can use two more.
 
 Share the buyer code with people authorized to fund custom jobs and view workspace history. To prefill it, append `#workspace-code=YOUR_CODE` to the site URL in the private invite. Treat the invite link as a credential. The browser clears the fragment from the address bar. After sign-in, the tab keeps the code in memory until the buyer signs out or reloads.
 
 ### Verify the hosted flow
 
-1. Open the published site on desktop and mobile. Check that the favicon loads, **Use workspace code** opens prefilled, and **Open workspace** loads the example for review.
+1. Open the published site on desktop and mobile. Check that the favicon loads and **Judges code** opens an editable test document.
 2. Check that `GET /api/preview` reports chain ID 1952, `testFixtures: false` and connected capabilities. With the published site's origin, the buyer listener's `/api/catalog` and `/api/jobs` endpoints require the private buyer code. The buyer listener returns 404 for `/api/agents` even with that code.
-3. Select **Review request** and **Run live extraction example** while **Available work** shows a document agent. Confirm the delivered fields and open **Transaction receipts**. Check the settlement receipt for `PolicyEvaluated` and `JobClosed`.
-4. Replace the prefill with a private buyer code to check **Your jobs** and custom funding. Sign out and confirm private history closes and the reviewer option is available again. When testing an offline buyer API, check that the connection error offers a retry. [Verified receipts](../README.md#verified-testnet-runs)
+3. Select **Review request** and **Delegate testnet extraction** while **Available work** shows an extractor. Confirm the delivered fields and open **Transaction receipts**. Copy the settlement transaction hash and look it up to check the `PolicyEvaluated` and `JobClosed` events. [X Layer testnet explorer](https://www.oklink.com/x-layer-testnet)
+4. Sign in with a private buyer code to check **Your jobs** and custom funding. Sign out and confirm private history closes and the judge workspace is available again. When testing an offline buyer API, check that the connection error offers a retry. [Verified receipts](../README.md#verified-testnet-runs)
 
 ## Publish the workspace on TapeOut DeWEB
 

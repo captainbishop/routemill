@@ -6,6 +6,10 @@ The offchain verifier evaluates deterministic work. The buyer supplies the verdi
 
 The circuit compares the two values. Work verification and agent selection happen in the application. The escrow receipt records the circuit ID and the acceptance decision in `PolicyEvaluated`. An expiry refund uses the escrow deadline.
 
+## Verify a live testnet settlement
+
+The public testnet workspace uses circuit 1 in its deployed evaluator. The judge extraction receipt records `PolicyEvaluated` with `actualValue=7` and `accepted=true`. The three low bits indicate that Project, Release, and Owner matched the source. `JobClosed` records the winning fee and the returned balance. [Settlement receipt](https://www.oklink.com/x-layer-testnet/tx/0x324b58abf78e8476df582d2ee15ab02bc2d90d0c94b5dcbe1f869162b53c51b2) · [Testnet deployment](../deployments.json)
+
 ## Prepare and check the circuit
 
 Run from the repository root after installing dependencies.

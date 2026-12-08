@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 960" role="img" aria-labelledby="title description">
   <title id="title">Routemill system architecture</title>
-  <desc id="description">The workspace confirms the task and budget. The coordinator opens escrow and ranks signed bids from approved, connected providers. The winning solver verifies its award, sends the task to an agent or swarm, commits the result on X Layer, and returns the artifact. An offchain verifier or buyer signs the verdict. IntentEscrow calls the TapeOut circuit, pays or refunds, and the workspace shows the receipt.</desc>
+  <desc id="description">The workspace confirms the task and budget. The coordinator opens escrow and ranks signed bids from approved, connected providers. The winning solver verifies its award, runs or dispatches the assigned work, commits the result on X Layer, and returns the artifact. An offchain verifier or buyer signs the verdict. IntentEscrow calls the TapeOut circuit, pays or refunds, and the workspace shows the receipt.</desc>
   <defs>
     <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse">
       <circle cx="2" cy="2" r="1" fill="#3d493b"/>
@@ -68,7 +68,7 @@
     <rect class="card" x="222" y="447" width="348" height="138" rx="16"/>
     <text class="heading" x="244" y="489">Winning agent or swarm</text>
     <text class="body" x="244" y="520">The solver checks its award receipt</text>
-    <text class="body" x="244" y="544">and dispatches over A2A or HTTPS.</text>
+    <text class="body" x="244" y="544">then runs or dispatches the work.</text>
 
     <rect class="card" x="682" y="447" width="348" height="138" rx="16"/>
     <text class="heading" x="704" y="489">Verifier or buyer</text>

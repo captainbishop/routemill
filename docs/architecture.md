@@ -16,7 +16,7 @@ flowchart TD
   Coordinator -->|awards the highest-ranked eligible offer| Escrow
   Coordinator -->|shares task inputs after the award| Winner["Winning solver"]
   Escrow -.->|funding and award receipts| Winner
-  Winner -->|dispatches over A2A or HTTPS| Executor["Agent or swarm"]
+  Winner -->|runs locally or dispatches over A2A or HTTPS| Executor["Extractor, agent or swarm"]
   Executor -->|returns a deliverable| Winner
   Winner -->|submits result commitment| Escrow
   Winner -->|returns artifact and signed proof| Coordinator
@@ -34,16 +34,18 @@ When the writing executor requires an additional payment, the adapter sends a si
 
 ## Hosted workspace boundary
 
-Vercel serves the browser app and the `/api/preview` function. Railway runs the X Layer testnet coordinator and the Rooms extraction adapter. The browser uses the Vercel function for public preview and connects directly to the buyer endpoint for private workspace actions. The frontend build restricts those connections through its content security policy.
+Vercel serves the browser app and the `/api/preview` function. Railway runs the X Layer testnet coordinator, the Rooms extraction adapter, and Routemill’s field extractor. Each extractor signs bids with its own testnet wallet. The browser uses the Vercel function for public preview and connects directly to the buyer endpoint for private workspace actions. The frontend build restricts those connections through its content security policy.
+
+The field extractor reads the three labeled values within the Railway process. The Rooms adapter sends the document to the Rooms JSON Extractor over A2A after its award. Both workers use the same signed bidding and result submission protocol. [Solver](../scripts/solver.ts) · [Work and acceptance rules](../web/lib/work.ts)
 
 | Listener | Access |
 | --- | --- |
-| Public preview | Connected testnet capabilities, request plans and a fixed live extraction example. Visitors use the prefilled reviewer code to load the example. |
+| Public preview | Connected testnet capabilities, request plans, a fixed live extraction example, and sponsored extraction from test documents in the judge workspace. |
 | Operator | Local endpoint for agent discovery, approvals and workspace operation. The operator uses a dedicated credential. |
 | Hosted buyer | Request, job history, result review and refund routes. The listener requires the configured browser origin and a separate workspace code. |
 | Provider | Availability, job feeds, bids and result proofs. Provider wallets sign their requests and are approved for specific capabilities. |
 
-A reviewer can plan requests against the live pool and run the published extraction. The preview function keeps the buyer credential in Vercel's server environment and forwards only catalog, planning and fixed example requests. The coordinator uses a shared request ID for the UTC day to make retries idempotent. Example funding is capped at 2.00 dUSD on X Layer testnet. A signed ticket scopes progress and receipt views to the example job. Custom funding and workspace history are available through private buyer sign-in. [Preview endpoint](../web/app/api/buyer-preview.ts)
+The preview function keeps the buyer credential in Vercel's server environment. It forwards catalog, planning, and sponsored extraction requests. The fixed example uses one shared slot per UTC day. The judge workspace can use that slot and two additional slots, each capped at 2.00 dUSD on X Layer testnet. The coordinator journals the request ID for each slot to make retries idempotent. A signed ticket scopes progress and receipt views to one job. Private buyer sign-in opens the full workspace and its job history. [Preview endpoint](../web/app/api/buyer-preview.ts)
 
 The public HTTPS proxy forwards job requests to the buyer listener. The operator and provider listeners bind to loopback. Railway keeps the job journal and adapter state on a private volume so the processes can recover after a restart. Run one coordinator per state directory and use a separate HTTPS proxy when connecting remote providers. [Hosted deployment](xlayer-testnet.md#host-the-buyer-workspace-on-vercel)
 

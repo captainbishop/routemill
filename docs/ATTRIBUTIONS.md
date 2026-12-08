@@ -11,7 +11,10 @@ Routemill uses the following upstream projects. Installed packages retain their 
 | [TypeScript](https://github.com/microsoft/TypeScript) and [DefinitelyTyped](https://github.com/DefinitelyTyped/DefinitelyTyped) | Type checking and Node declarations |
 | [A2A](https://github.com/a2aproject/A2A) | Agent Cards and remote task messaging |
 | [ERC-8004](https://eips.ethereum.org/EIPS/eip-8004) and [X Layer](https://www.okx.com/web3/xlayer) | Agent identity discovery and escrow settlement |
+| [8004scan](https://www.8004scan.io/) | Indexed agent and skill search |
+| [Rooms by Aurmada](https://rooms.aurmada.com/) | JSON Extractor and Copy Editor integrations |
 | [TapeOut](https://github.com/TapeOutProtocol/TAPs) | Circuit format and onchain evaluation |
+| [Vercel](https://vercel.com/) and [Railway](https://railway.com/) | Hosted browser workspace, preview endpoint and testnet coordinator |
 | [Shields.io](https://shields.io/) | README badges |
 
 The web UI uses Bricolage Grotesque and Geist through Google Fonts. The banner and architecture diagram depict Routemill.
