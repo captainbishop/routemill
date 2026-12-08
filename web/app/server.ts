@@ -140,8 +140,8 @@ export async function startApplication({ port = 4176, providerPort, hostedBuyer,
         detached: true, windowsHide: true, stdio: ["ignore", "ignore", "inherit"],
         env: { ...solverEnvironment, SOLVER_PRIVATE_KEY: session?.workerKey(index) },
       });
-      child.on("error", (error) => { failures.push(error.message); });
-      child.on("exit", (code) => { if (code !== 0) failures.push(profile[0] + " exited before startup"); });
+      child.on("error", (error) => { failures.push(profile[0] + " could not start: " + error.message); });
+      child.on("exit", (code, signal) => { failures.push(profile[0] + " exited with " + (signal ?? "code " + code)); });
       demoSolvers.push(child);
     }
     const ready = () => {
@@ -149,11 +149,12 @@ export async function startApplication({ port = 4176, providerPort, hostedBuyer,
       return counts[invoiceCapability] >= 3 && counts[extractCapability] >= 2 && counts[expressionCapability] >= 2
         && demoCapabilities.every((capability) => counts[capability] >= 2);
     };
-    const readyBy = Date.now() + (xlayerFork ? 45000 : 12000);
-    while (!ready() && !failures.length && Date.now() < readyBy) await wait(100);
+    const readyBy = performance.now() + (xlayerFork ? 45_000 : 30_000);
+    while (!ready() && !failures.length && performance.now() < readyBy) await wait(100);
     if (!ready()) {
+      const reason = failures.join(". ") || "Timed out waiting for signed availability.";
       await close(false);
-      throw new Error("The sample solver processes did not join. " + failures.join(" "));
+      throw new Error("The sample solver processes did not join. " + reason);
     }
   }
 

@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as wait } from "node:timers/promises";
 import { startTestApplication } from "../web/app/server.ts";
+import { waitForSolverAvailability } from "./fixtures/solver.ts";
 
 let app: Awaited<ReturnType<typeof startTestApplication>>;
 const common = { maxFee: "5.00", minutes: 3 };
@@ -112,12 +113,10 @@ test("an independent specialist can bid on and deliver a custom brief", async ()
   await writeFile(file, JSON.stringify({ work, artifact }));
   const worker = spawn(process.execPath, [fileURLToPath(new URL("../scripts/solver.ts", import.meta.url)),
     app.url, "Independent Researcher", "2.10", "12", "logs", work.capability],
-    { windowsHide: true, stdio: "ignore", env: { ...process.env, SOLVER_JOB_FILE: file, SOLVER_PRIVATE_KEY: "" } });
+    { windowsHide: true, stdio: ["ignore", "ignore", "inherit"], env: { ...process.env, SOLVER_JOB_FILE: file, SOLVER_PRIVATE_KEY: "" } });
   try {
-    for (let attempt = 0; (await get("/api/catalog")).availability[work.capability] !== 1; attempt++) {
-      if (attempt === 60 || worker.exitCode !== null) assert.fail("Independent agent did not advertise its custom capability");
-      await wait(100);
-    }
+    await waitForSolverAvailability(worker, "Independent Researcher",
+      async () => (await get("/api/catalog")).availability[work.capability] === 1);
     const route = await post("/api/route", { outcome: work.source });
     assert.equal(route.status, 200);
     const plan = await route.json();

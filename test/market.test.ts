@@ -10,6 +10,7 @@ import { createPublicClient, createWalletClient, defineChain, http } from "viem"
 import { startTestApplication } from "../web/app/server.ts";
 import { bidTypes, leaseTypes, seconds, submitAbi } from "../web/lib/solver-protocol.ts";
 import { extractCapability, identifyArtifact } from "../web/lib/work.ts";
+import { waitForSolverAvailability } from "./fixtures/solver.ts";
 
 test("an approved request hands only verified fields from the winning extractor to the drafting provider", async () => {
   const app = await startTestApplication({ port: 0, bidWindowMs: 950, autoSolvers: false });
@@ -203,7 +204,7 @@ test("an independent solver calls its external executor after it wins and return
   const worker = spawn(process.execPath, [
     fileURLToPath(new URL("../scripts/solver.ts", import.meta.url)), app.url, "Independent Worker", "1.75", "15", "logs", extractCapability,
     "--integration-executor",
-  ], { windowsHide: true, stdio: "ignore", env: {
+  ], { windowsHide: true, stdio: ["ignore", "ignore", "inherit"], env: {
     ...process.env, SOLVER_PRIVATE_KEY: "", SOLVER_JOB_FILE: "", SOLVER_EXECUTOR_TOKEN: "",
     SOLVER_EXECUTOR_URL: "http://127.0.0.1:" + addr.port + "/run",
   } });
@@ -218,7 +219,7 @@ test("an independent solver calls its external executor after it wins and return
       assert.fail("The independent solver did not reach the expected state.");
     }
     const getCatalog = () => fetch(app.url + "/api/catalog").then((response) => response.json());
-    await until(getCatalog, (catalog) => catalog.eligible === 1);
+    await waitForSolverAvailability(worker, "Independent Worker", async () => (await getCatalog()).eligible === 1);
     const work = { capability: extractCapability, document: "Project: Atlas\nRelease: 6.2\nOwner: Tola" };
     const response = await fetch(app.url + "/api/intents", {
       method: "POST", headers: { "Content-Type": "application/json" },
