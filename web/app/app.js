@@ -10,7 +10,12 @@ const agentEditor = $("agent-editor");
 const agentForm = $("agent-form");
 const registrySearch = $("registry-search");
 const buyerApi = document.querySelector('meta[name="routemill-buyer-api"]')?.content;
+const buyerPreview = buyerApi && document.querySelector('meta[name="routemill-public-preview"]')?.content === "/api/preview";
+const buyerDialog = $("buyer-access-dialog");
+const reviewerCode = "ROUTEMILL-REVIEW";
+const exampleEndpoint = "/api/preview?example=1";
 let buyerToken;
+let liveExample;
 let routePending = false;
 let proposal;
 let draftRequestId;
@@ -126,16 +131,18 @@ function feeAmount(input) {
   return Number(whole).toString() + "." + cents.padEnd(2, "0");
 }
 
-async function api(path, options) {
-  if (workspaceDeployment) {
+async function api(path, options, code = buyerToken) {
+  const previewPath = buyerPreview && (path === exampleEndpoint ? path :
+    !code && (path === "/api/catalog" || path === "/api/route") ? "/api/preview" : undefined);
+  if (workspaceDeployment && !previewPath) {
     options = { ...options, headers: { ...options?.headers, "X-Workspace-Deployment": workspaceDeployment } };
   }
   if (buyerApi) {
-    options = { ...options, headers: { ...options?.headers, Authorization: "Bearer " + buyerToken },
+    options = { ...options, headers: { ...options?.headers, ...(!previewPath && code ? { Authorization: "Bearer " + code } : {}) },
       credentials: "omit", redirect: "error" };
   }
-  const response = await fetch(buyerApi ? buyerApi + path : path, options);
-  if (buyerApi && buyerToken && workspaceDeployment && response.status === 401) {
+  const response = await fetch(previewPath || (buyerApi ? buyerApi + path : path), options);
+  if (buyerApi && !previewPath && buyerToken && code === buyerToken && workspaceDeployment && response.status === 401) {
     buyerToken = undefined;
     location.reload();
   }
@@ -336,6 +343,7 @@ function renderWorkAvailability(config) {
   const version = JSON.stringify([config?.eligible, tasks]);
   if (version === availabilityVersion) return;
   availabilityVersion = version;
+  $("preview-example").hidden = !buyerPreview || !liveExample;
   $("pool-count").textContent = config ? connectedAgents(config.eligible) : "Couldn’t check connected agents.";
   $("available-tasks").hidden = !tasks.length;
   $("available-tasks").innerHTML = availabilityRows(tasks.slice(0, 4));
@@ -442,7 +450,7 @@ function renderHistory() {
 }
 
 async function refreshHistory() {
-  if (refreshingHistory || !jobHistory.open || document.hidden) return;
+  if ((buyerApi && !buyerToken) || refreshingHistory || !jobHistory.open || document.hidden) return;
   refreshingHistory = true;
   try {
     if (live) {
@@ -491,7 +499,21 @@ function setFormBusy(busy, buttonLabel) {
   submit.firstChild.textContent = buttonLabel;
 }
 
-function openJob(id, moveFocus = false) {
+function delegationLabel() {
+  if (buyerApi && !buyerToken) return "Enter private workspace code ";
+  if (buyerApi && proposal && proposal.deployment !== workspaceDeployment) return "Review request again ";
+  return proposal?.handoff ? "Delegate both steps " : "Delegate task ";
+}
+
+function openBuyerAccess(prefillReviewer = false) {
+  const token = $("buyer-token");
+  token.value = prefillReviewer ? reviewerCode : "";
+  $("buyer-review-hint").hidden = !prefillReviewer;
+  buyerDialog.showModal();
+  (prefillReviewer ? $("buyer-connect") : token).focus();
+}
+
+function openJob(id, moveFocus = false, exampleTicket) {
   const version = ++viewVersion;
   currentJob = id;
   lastRender = undefined;
@@ -518,7 +540,7 @@ function openJob(id, moveFocus = false) {
   reconnecting = false;
   renderHistory();
   if (moveFocus) $("activity-title").focus();
-  return poll(id, version);
+  return poll(id, version, exampleTicket);
 }
 
 function step(number, title, text, status, extra = "") {
@@ -612,8 +634,12 @@ async function prepareRequest(button, errorId, sample) {
   clearRequestErrors();
   setError(undefined, errorId);
   const outcome = sample ?? requestInput.value.trim();
+  const deployment = workspaceDeployment;
+  const exampleRequest = buyerPreview && !buyerToken && outcome === liveExample?.outcome &&
+    !sample && !Object.keys(routeDetails).length;
   try {
-    const route = await api("/api/route", post({ outcome, details: sample ? {} : routeDetails }));
+    let route = await api("/api/route", post({ outcome, details: sample ? {} : routeDetails }));
+    if (deployment !== workspaceDeployment) return;
     if (sample && route.status !== "ready") {
       setError(route.status === "unavailable" ? "No connected agent can run this sample right now. Try again later." :
         "This sample is unavailable. Try another sample or write your own request.", errorId);
@@ -624,8 +650,13 @@ async function prepareRequest(button, errorId, sample) {
       return;
     }
     if (route.status === "unavailable") {
-      showUnavailable(route);
-      return;
+      if (!exampleRequest) {
+        showUnavailable(route);
+        return;
+      }
+      const { work, rule } = liveExample;
+      route = { ...route, title: "Extract document fields", work, rule, agents: 0, fields: [],
+        inputs: [{ label: "Source document", value: work.document }] };
     }
     if (route.status === "clarify") {
       showQuestions(route.title, route.message, route.fields);
@@ -638,7 +669,17 @@ async function prepareRequest(button, errorId, sample) {
       form.reset();
       priority.open = false;
     }
-    proposal = { ...route, sample: Boolean(sample), requestId: live || route.handoff ? crypto.randomUUID() : undefined };
+    const publicExample = Boolean(exampleRequest && route.work.capability === extractTask &&
+      route.work.document === liveExample.work.document);
+    proposal = { ...route, deployment, sample: Boolean(sample), publicExample, requestId: live || route.handoff ? crypto.randomUUID() : undefined };
+    form.hidden = publicExample;
+    $("example-delegation").hidden = !publicExample;
+    if (publicExample) {
+      $("example-acceptance").textContent = route.rule;
+      $("example-budget").textContent = "Routemill covers up to " + liveExample.maxFee + " testnet " + tokenSymbol +
+        " for the " + liveExample.minutes + "-minute example. Visitors share one live run per day.";
+      setError(undefined, "example-error-message");
+    }
     $("confirmation-back").textContent = sample ? "← Back to your request" : "← Edit request";
     $("plan-title").textContent = route.title;
     $("plan-request").textContent = route.work.capability.startsWith("commission.") ? outcome : outcome.split(/\r?\n/, 1)[0];
@@ -646,14 +687,16 @@ async function prepareRequest(button, errorId, sample) {
     $("plan-inputs").innerHTML = route.inputs.map((input) => value(input.label, input.value)).join("");
     $("edit-details").hidden = Boolean(sample) || !route.fields.length;
     $("acceptance-rule").textContent = route.rule;
-    $("availability").textContent = route.handoff ?
+    $("availability").textContent = publicExample && !route.agents ?
+      "The extraction agent is offline. You can open today’s example if it already started." : route.handoff ?
       `${route.extractors} available for extraction · ${route.writers} available for drafting` :
       route.agents === 1 ? "1 connected agent supports this task." :
       route.agents + " connected agents support this task.";
     $("funding-note").textContent = route.handoff ?
       "Half the fee cap and time are set aside for extraction. The draft fee locks after verification. The writer receives the three verified fields, audience and checklist." :
       "Delegating locks the maximum fee from the operator wallet. Only the selected agent receives the task inputs.";
-    submit.firstChild.textContent = route.handoff ? "Delegate both steps " : "Delegate task ";
+    submit.firstChild.textContent = delegationLabel();
+    if (buyerApi && !buyerToken) submit.setAttribute("aria-haspopup", "dialog");
     const checklist = route.handoff?.checklist ?? route.work.checklist;
     $("criteria-input").hidden = !checklist;
     $("criteria").required = Boolean(checklist);
@@ -665,7 +708,7 @@ async function prepareRequest(button, errorId, sample) {
     setError(error.message, errorId);
   } finally {
     requestInput.readOnly = false;
-    button.firstChild.textContent = oldLabel;
+    button.firstChild.textContent = button === submit ? delegationLabel() : oldLabel;
     button.removeAttribute("aria-disabled");
     routePending = false;
   }
@@ -743,7 +786,7 @@ function render(job) {
   const paymentPaused = job.status === "interrupted" && job.paymentRequired;
   const label = paymentPaused ? "Agent needs payment" : phase;
   const state = $("job-state");
-  const refundAvailable = job.status === "interrupted" && Date.now() >= job.deadline * 1000;
+  const refundAvailable = !job.publicExample && job.status === "interrupted" && Date.now() >= job.deadline * 1000;
   const change = JSON.stringify([job, refundAvailable]);
   if (change === lastRender) return;
   lastRender = change;
@@ -751,7 +794,8 @@ function render(job) {
   if (state.textContent !== label) $("announcement").textContent = label;
   state.textContent = label;
   state.className = "state " + tone;
-  $("activity-title").textContent = job.parent ? "Draft the release update" : definitions.get(job.capability)?.title ?? "Delegated task";
+  $("activity-title").textContent = job.publicExample ? "Live extraction example" : job.parent ?
+    "Draft the release update" : definitions.get(job.capability)?.title ?? "Delegated task";
   $("activity-kind").textContent = job.status === "awarded" && job.winner ?
     job.winner.name + " is working on your task." : progressCopy[job.status] ?? "";
   renderProgress(job);
@@ -760,10 +804,12 @@ function render(job) {
   const replies = job.responses === 1 ? "1 bid received" : job.responses + " bids received";
   const bids = job.bids.length ? '<div class="bid-list">' + job.bids.map((bid) => {
     const won = job.winner?.solver === bid.solver;
-    const history = bid.history.resolved === 0 ? "New solver" : bid.history.verified + " of " + bid.history.resolved + " verified deliveries";
+    const history = bid.history && (bid.history.resolved === 0 ? "New solver" :
+      bid.history.verified + " of " + bid.history.resolved + " verified deliveries");
     return '<div class="bid ' + (won ? "winner" : "") + '"><span>' + escape(bid.name) +
       (won ? " · selected" : "") + '</span><span class="price">' + amount(bid.fee) + '</span><span class="eta">· ' + bid.etaSeconds +
-      ' s</span><span class="score" aria-label="Score out of 100">' + bid.score.toFixed(2) + '</span><span class="history">' + history + '</span></div>';
+      ' s</span><span class="score" aria-label="Score out of 100">' + bid.score.toFixed(2) + '</span>' +
+      (history ? '<span class="history">' + history + '</span>' : "") + '</div>';
   }).join("") + '</div>' : "";
 
   const skippedBids = job.excludedBids ?? [];
@@ -960,11 +1006,12 @@ draftForm.addEventListener("submit", async (event) => {
   }
 });
 
-async function poll(id, version) {
+async function poll(id, version, exampleTicket) {
   if (version !== viewVersion) return;
   clearTimeout(pollTimer);
   try {
-    const job = await api("/api/intents/" + id);
+    const job = exampleTicket ? await api(exampleEndpoint, { headers: { "X-Routemill-Example": exampleTicket } }) :
+      await api("/api/intents/" + id);
     if (version !== viewVersion) return;
     if (job.buyerReview && !job.settlement && reviewContext?.id !== id) {
       const key = savedReviewKey(id) ?? (job.parent && savedReviewKey(job.parent));
@@ -986,8 +1033,8 @@ async function poll(id, version) {
     render(job);
     if (activeStatuses.includes(job.status) || activeStatuses.includes(job.handoff?.status) || job.handoff?.status === "waiting" ||
       (job.handoff?.status === "expired" && Date.now() < job.handoff.deadline * 1000)) {
-      const delay = !activeStatuses.includes(job.status) || ["interrupted", "awaiting_review"].includes(job.status) ? 1500 : 300;
-      pollTimer = setTimeout(() => void poll(id, version), delay);
+      const delay = exampleTicket || !activeStatuses.includes(job.status) || ["interrupted", "awaiting_review"].includes(job.status) ? 1500 : 300;
+      pollTimer = setTimeout(() => void poll(id, version, exampleTicket), delay);
     }
   } catch (error) {
     if (version !== viewVersion) return;
@@ -1002,13 +1049,41 @@ async function poll(id, version) {
     }
     reconnecting = true;
     setError("Reconnecting to the same job…", "activity-error");
-    pollTimer = setTimeout(() => void poll(id, version), 1200);
+    pollTimer = setTimeout(() => void poll(id, version, exampleTicket), 1200);
   }
 }
 
+$("run-example").addEventListener("click", async (event) => {
+  if (posting || routePending || !proposal?.publicExample) return;
+  const button = event.currentTarget;
+  posting = true;
+  button.setAttribute("aria-disabled", "true");
+  button.textContent = "Starting live example…";
+  setError(undefined, "example-error-message");
+  try {
+    const { id, ticket } = await api(exampleEndpoint, { ...post({}), signal: AbortSignal.timeout(33000) });
+    resetRequest();
+    await openJob(id, true, ticket);
+  } catch (error) {
+    setError(error.message, "example-error-message");
+  } finally {
+    posting = false;
+    button.removeAttribute("aria-disabled");
+    button.textContent = "Run live extraction example";
+  }
+});
+
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
-  if (posting || fields.disabled || !proposal) return;
+  if (posting || routePending || fields.disabled || !proposal || proposal.publicExample) return;
+  if (buyerApi && !buyerToken) {
+    openBuyerAccess();
+    return;
+  }
+  if (buyerApi && proposal.deployment !== workspaceDeployment) {
+    await prepareRequest(submit, "form-error");
+    return;
+  }
   const terms = new FormData(form);
   let work = proposal.work;
   let handoff = proposal.handoff;
@@ -1048,7 +1123,7 @@ form.addEventListener("submit", async (event) => {
   } catch (error) {
     setError(error.message);
   } finally {
-    setFormBusy(false, proposal?.handoff ? "Delegate both steps " : "Delegate task ");
+    setFormBusy(false, delegationLabel());
     posting = false;
   }
 });
@@ -1138,11 +1213,26 @@ jobHistory.addEventListener("keydown", (event) => {
   }
 });
 
+function renderWorkspaceNetwork(config) {
+  tokenSymbol = config.tokenSymbol;
+  $("fee-unit").textContent = tokenSymbol;
+  const onFork = config.processorSource === "xlayer-fork";
+  const onTestnet = config.processorSource === "xlayer-testnet";
+  if (onTestnet) $("registry-title").textContent = "Find agents on X Layer testnet";
+  $("environment-label").textContent = onTestnet ? "X Layer testnet" : live ? "X Layer" : onFork ? "X Layer fork test" : "Integration test";
+  $("network-chain").textContent = onTestnet ? "X Layer testnet · TAP-02" : live || onFork ? "X Layer · TapeOut" : "Chain " + config.chainId + " · TAP-02";
+  $("network-data").innerHTML = address("Escrow address", config.escrow) +
+    address(onTestnet ? "TapeOut TAP-02 evaluator" : live || onFork ? "TapeOut processor" : "Local processor address", config.processor) +
+    (config.forkBlock ? value("X Layer source block", config.forkBlock) : "") +
+    (config.publication ? address("Fork circuit publication", config.publication) : "") +
+    value("Circuit", "#" + config.circuitId + " · " + config.gates + " NAND gates") +
+    address("Netlist hash", config.netlistHash);
+}
+
 function connectWorkspace(config) {
   live = !config.testFixtures;
   if (live) workspaceDeployment = config.sessionId;
-  tokenSymbol = config.tokenSymbol;
-  $("fee-unit").textContent = tokenSymbol;
+  renderWorkspaceNetwork(config);
   $("pool-panel").hidden = !live;
   $("agent-pool-open").hidden = !live || Boolean(buyerApi);
   $("sample-panel").hidden = live;
@@ -1171,7 +1261,7 @@ function connectWorkspace(config) {
   ]));
   if (live) {
     renderWorkAvailability(config);
-    setInterval(() => void refreshWorkAvailability(), 5000);
+    setInterval(() => void refreshWorkAvailability(), buyerPreview ? 15000 : 5000);
   }
   if (live && !buyerApi) {
     setInterval(() => void refreshAgentPool(), 5000);
@@ -1235,17 +1325,6 @@ function connectWorkspace(config) {
     });
   }
   setInterval(() => void refreshHistory(), 2500);
-  const onFork = config.processorSource === "xlayer-fork";
-  const onTestnet = config.processorSource === "xlayer-testnet";
-  if (onTestnet) $("registry-title").textContent = "Find agents on X Layer testnet";
-  $("environment-label").textContent = onTestnet ? "X Layer testnet" : live ? "X Layer" : onFork ? "X Layer fork test" : "Integration test";
-  $("network-chain").textContent = onTestnet ? "X Layer testnet · TAP-02" : live || onFork ? "X Layer · TapeOut" : "Chain " + config.chainId + " · TAP-02";
-  $("network-data").innerHTML = address("Escrow address", config.escrow) +
-    address(onTestnet ? "TapeOut TAP-02 evaluator" : live || onFork ? "TapeOut processor" : "Local processor address", config.processor) +
-    (config.forkBlock ? value("X Layer source block", config.forkBlock) : "") +
-    (config.publication ? address("Fork circuit publication", config.publication) : "") +
-    value("Circuit", "#" + config.circuitId + " · " + config.gates + " NAND gates") +
-    address("Netlist hash", config.netlistHash);
   $("interpret").disabled = false;
   for (const button of document.querySelectorAll("[data-example]")) button.disabled = false;
   renderHistory();
@@ -1262,46 +1341,146 @@ if (buyerApi) {
   const signIn = $("buyer-sign-in");
   const connect = $("buyer-connect");
   const token = $("buyer-token");
-  $("compose").hidden = true;
+  const open = $("buyer-sign-in-open");
+  const retry = $("retry-preview");
+  const isTestnet = (config) => config.testFixtures === false && config.chainId === 1952 &&
+    config.processorSource === "xlayer-testnet";
+  let accessAttempt;
+  let workspaceOpened = false;
   $("network").hidden = true;
   jobHistory.hidden = true;
-  $("environment-label").textContent = "Testnet access";
-  $("buyer-access").hidden = false;
+  if (buyerPreview) {
+    buyerDialog.append(signIn);
+    $("buyer-cancel").hidden = false;
+    open.hidden = false;
+  } else {
+    $("compose").hidden = true;
+    $("environment-label").textContent = "Testnet access";
+    $("buyer-access").hidden = false;
+  }
+  function openWorkspace(config) {
+    connectWorkspace(config);
+    workspaceOpened = true;
+    $("compose").hidden = false;
+    $("network").hidden = false;
+    retry.hidden = true;
+    setError(undefined, "request-error");
+  }
+  async function loadPreview() {
+    if (workspaceOpened || retry.disabled) return;
+    retry.disabled = true;
+    try {
+      const config = await api("/api/catalog", { signal: AbortSignal.timeout(8000) });
+      if (workspaceOpened) return;
+      if (!isTestnet(config)) throw new Error("Testnet unavailable");
+      liveExample = config.example;
+      openWorkspace(config);
+    } catch {
+      if (workspaceOpened) return;
+      setError("Couldn’t reach the live agent pool. Try again shortly.", "request-error");
+      $("environment-label").textContent = "Connection unavailable";
+      retry.hidden = false;
+    } finally {
+      retry.disabled = false;
+    }
+  }
   connect.disabled = false;
+  retry.addEventListener("click", loadPreview);
+  open.addEventListener("click", () => openBuyerAccess(true));
+  $("buyer-cancel").addEventListener("click", () => {
+    accessAttempt?.abort();
+    buyerDialog.close();
+  });
+  buyerDialog.addEventListener("cancel", () => accessAttempt?.abort());
+  buyerDialog.addEventListener("close", () => {
+    accessAttempt?.abort();
+    accessAttempt = undefined;
+    signIn.reset();
+    token.removeAttribute("aria-invalid");
+    setError(undefined, "buyer-access-error");
+    connect.disabled = false;
+    connect.textContent = "Open workspace";
+  });
   signIn.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (connect.disabled) return;
+    const code = token.value.trim();
+    if (!code) {
+      setError("Enter your workspace code.", "buyer-access-error");
+      token.focus();
+      return;
+    }
+    const request = new AbortController();
+    accessAttempt = request;
     connect.disabled = true;
     connect.textContent = "Opening workspace…";
     setError(undefined, "buyer-access-error");
     token.removeAttribute("aria-invalid");
-    buyerToken = token.value.trim();
     try {
-      const config = await api("/api/catalog", { signal: AbortSignal.timeout(8000) });
-      if (config.testFixtures !== false || config.chainId !== 1952 || config.processorSource !== "xlayer-testnet" ||
-        typeof config.sessionId !== "string" || !config.sessionId) {
-        buyerToken = undefined;
+      const reviewer = buyerPreview && code === reviewerCode;
+      const signal = AbortSignal.any([request.signal, AbortSignal.timeout(8000)]);
+      const config = await api("/api/catalog", { signal }, reviewer ? null : code);
+      if (request.signal.aborted || accessAttempt !== request || (buyerPreview && !buyerDialog.open)) return;
+      if (!isTestnet(config) || (!reviewer && (typeof config.sessionId !== "string" || !config.sessionId))) {
         setError("This workspace isn’t connected to X Layer testnet.", "buyer-access-error");
         token.focus();
         return;
       }
-      connectWorkspace(config);
+      if (reviewer) {
+        if (!config.example) {
+          setError("The live extraction example is unavailable right now. Try again shortly.", "buyer-access-error");
+          return;
+        }
+        liveExample = config.example;
+        if (!workspaceOpened) openWorkspace(config);
+        buyerDialog.close();
+        if (!$("compose").hidden && !requestInput.value.trim()) {
+          $("preview-example").click();
+        } else {
+          showToast("Reviewer access covers the live extraction example.");
+        }
+        return;
+      }
+      buyerToken = code;
+      if (workspaceOpened) {
+        workspaceDeployment = config.sessionId;
+        storagePrefix = "routemill." + config.sessionId + ".";
+        renderWorkspaceNetwork(config);
+        renderWorkAvailability(config);
+        submit.firstChild.textContent = delegationLabel();
+        submit.removeAttribute("aria-haspopup");
+      } else {
+        openWorkspace(config);
+        $("buyer-access").hidden = true;
+      }
       signIn.reset();
-      $("buyer-access").hidden = true;
-      $("compose").hidden = false;
-      $("network").hidden = false;
       jobHistory.hidden = false;
       $("buyer-sign-out").hidden = false;
-      requestInput.focus();
+      open.hidden = true;
+      if (buyerDialog.open) buyerDialog.close();
+      if (!$("confirmation").hidden) {
+        if (proposal?.publicExample) $("run-example").focus();
+        else {
+          submit.focus();
+          if (proposal?.deployment !== workspaceDeployment) void prepareRequest(submit, "form-error");
+        }
+      }
+      else if (!$("clarification").hidden) $("clarification-title").focus();
+      else if (!$("job-view").hidden) $("activity-title").focus();
+      else requestInput.focus();
     } catch (error) {
+      if (request.signal.aborted) return;
       buyerToken = undefined;
       if (error.status === 401) token.setAttribute("aria-invalid", "true");
       setError(error.status === 401 ? "That workspace code didn’t match. Check the code and try again." :
         "Routemill couldn’t reach the workspace. Try again shortly.", "buyer-access-error");
       token.focus();
     } finally {
-      connect.disabled = false;
-      connect.textContent = "Open workspace";
+      if (accessAttempt === request) {
+        accessAttempt = undefined;
+        connect.disabled = false;
+        connect.textContent = "Open workspace";
+      }
     }
   });
   token.addEventListener("input", () => {
@@ -1309,6 +1488,37 @@ if (buyerApi) {
     setError(undefined, "buyer-access-error");
   });
   $("buyer-sign-out").addEventListener("click", () => location.reload());
+
+  function prefillWorkspaceCode() {
+    const invitation = new URL(location.href);
+    const code = new URLSearchParams(invitation.hash.slice(1)).get("workspace-code");
+    if (code === null) return;
+    invitation.hash = "";
+    history.replaceState(history.state, "", invitation);
+    if (buyerToken || accessAttempt) return;
+    if (buyerPreview && !buyerDialog.open) {
+      open.focus();
+      openBuyerAccess();
+    }
+    token.value = /^[\w-]{32,}$/.test(code) ? code : "";
+    token.removeAttribute("aria-invalid");
+    setError(token.value ? undefined : "This invite link has an invalid code. Enter your workspace code to continue.",
+      "buyer-access-error");
+    (token.value ? connect : token).focus();
+  }
+
+  window.addEventListener("hashchange", prefillWorkspaceCode);
+  prefillWorkspaceCode();
+  if (buyerPreview) {
+    requestInput.placeholder = "Extract the project, release and owner into JSON…";
+    $("preview-example").addEventListener("click", () => {
+      if (routePending) return;
+      requestInput.value = liveExample?.outcome ?? examples.extract;
+      requestInput.dispatchEvent(new Event("input"));
+      requestInput.focus();
+    });
+    void loadPreview();
+  }
 } else {
   try {
     connectWorkspace(await api("/api/catalog"));

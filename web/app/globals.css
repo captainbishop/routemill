@@ -70,10 +70,13 @@ main { padding-bottom: max(36px, env(safe-area-inset-bottom)); }
 }
 .buyer-access .hero { padding-bottom: 0; }
 .buyer-access h1 { text-wrap: balance; }
-.buyer-access form { padding: clamp(20px, 3vw, 32px); }
-.buyer-access h2 { margin: 0 0 10px; font: 700 23px/1.15 var(--display); letter-spacing: -.025em; }
-.buyer-access form > p:not(.form-error) { margin: 0 0 24px; color: var(--muted); line-height: 1.55; font-size: 14px; }
-.buyer-access .form-error { margin: 0 0 12px; }
+#buyer-sign-in { padding: clamp(20px, 3vw, 32px); }
+#buyer-sign-in h2 { margin: 0 0 10px; font: 700 23px/1.15 var(--display); letter-spacing: -.025em; }
+#buyer-sign-in > p:not(.form-error) { margin: 0 0 24px; color: var(--muted); line-height: 1.55; font-size: 14px; }
+#buyer-sign-in .form-error { margin: 0 0 12px; }
+.buyer-dialog { padding: 0; }
+.buyer-dialog form { border: 0; box-shadow: none; }
+.buyer-dialog .buyer-access-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 .compose {
   display: grid; grid-template-columns: minmax(0, 1.72fr) minmax(275px, 1fr);
   grid-template-areas: "request sample" "examples sample";

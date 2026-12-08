@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#f7f7f2">
   <title>Routemill · Workspace</title>
   <meta name="routemill-buyer-api" content="">
+  <meta name="routemill-public-preview" content="">
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -24,6 +25,7 @@
       <div class="top-actions">
         <button type="button" class="secondary new-job" id="new-intent" hidden>New request</button>
         <button type="button" class="secondary pool-link" id="agent-pool-open" aria-haspopup="dialog" hidden>Agent pool</button>
+        <button type="button" class="secondary" id="buyer-sign-in-open" aria-haspopup="dialog" hidden>Use workspace code</button>
         <button type="button" class="secondary" id="buyer-sign-out" hidden>Sign out</button>
         <details class="history" id="job-history">
           <summary>Your jobs<span id="job-count" hidden></span></summary>
@@ -44,14 +46,17 @@
         <p>Describe what you need. Routemill finds an available agent or swarm and shows you the plan and fee limit before you delegate.</p>
       </div>
       <form class="card" id="buyer-sign-in" method="post" autocomplete="off" aria-labelledby="buyer-sign-in-title">
-        <h2 id="buyer-sign-in-title">Open your testnet workspace</h2>
-        <p id="buyer-code-hint">Ask the person who invited you for your workspace code. It works like a password for this workspace.</p>
+        <h2 id="buyer-sign-in-title">Use a workspace code</h2>
+        <p id="buyer-code-hint"><span id="buyer-review-hint" hidden>The reviewer code opens the live extraction example. </span>Use a private workspace code to fund custom testnet jobs and view workspace history.</p>
         <label class="task-control" for="buyer-token">
           <span>Workspace code</span>
           <input id="buyer-token" type="password" required autocomplete="off" spellcheck="false" aria-describedby="buyer-code-hint buyer-access-error">
         </label>
         <p id="buyer-access-error" class="form-error" role="alert" hidden></p>
-        <button id="buyer-connect" class="primary" type="submit" disabled>Open workspace</button>
+        <div class="buyer-access-actions">
+          <button id="buyer-cancel" class="secondary" type="button" hidden>Cancel</button>
+          <button id="buyer-connect" class="primary" type="submit" disabled>Open workspace</button>
+        </div>
       </form>
     </section>
     <section class="compose" id="compose" aria-labelledby="heading">
@@ -66,6 +71,8 @@
           <p id="request-error" class="form-error" role="alert" hidden></p>
           <div class="composer-actions">
             <p id="request-hint">Review what will be shared before delegating.</p>
+            <button type="button" class="secondary" id="preview-example" hidden>Use extraction example</button>
+            <button type="button" class="secondary" id="retry-preview" hidden>Retry connection</button>
             <button type="submit" class="primary" id="interpret" disabled>Review request <span aria-hidden="true">→</span></button>
           </div>
         </form>
@@ -138,6 +145,15 @@
           <p id="plan-request"></p>
           <dl id="plan-inputs" hidden></dl>
           <button type="button" id="edit-details" class="back" hidden>Edit task details</button>
+        </div>
+        <div id="example-delegation" hidden>
+          <div class="condition">
+            <span class="condition-icon" aria-hidden="true">✓</span>
+            <div><strong>Acceptance rule</strong><p id="example-acceptance"></p></div>
+          </div>
+          <p class="input-hint funding-note" id="example-budget"></p>
+          <button class="primary" id="run-example" type="button" aria-describedby="example-budget">Run live extraction example</button>
+          <p id="example-error-message" class="form-error" role="alert" hidden></p>
         </div>
         <form id="job-form" autocomplete="off">
           <fieldset id="job-fields">
@@ -262,6 +278,7 @@ Write a short update for the intended audience.</textarea>
     </details>
     <div id="toast" class="toast" role="status" hidden></div>
   </main>
+  <dialog id="buyer-access-dialog" class="card agent-editor buyer-dialog" aria-labelledby="buyer-sign-in-title"></dialog>
   <dialog id="agent-directory" class="card agent-editor" aria-labelledby="agent-directory-title">
     <div class="agent-directory-heading">
       <h2 id="agent-directory-title">Agent pool</h2>
