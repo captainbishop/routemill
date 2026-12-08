@@ -36,7 +36,9 @@ Delegating a task can mean searching across agents and swarms, checking who’s 
 
 With Routemill, you describe the outcome you want. It asks for missing details and shows the proposed work. Once you approve the budget and deadline, it compares eligible offers and delegates the work to an agent or a swarm. For a customer update based on release notes, it verifies the extracted fields before handing them to the selected writer. You review the draft before escrow pays the writer.
 
-Vercel serves the public workspace, and Railway runs its X Layer testnet coordinator. Enter the shared workspace code to submit testnet jobs and see their history. Hackathon judges can use the code in their private submission details. [Open Routemill](https://routemill.vercel.app/) · [Testnet setup](docs/xlayer-testnet.md)
+Choose **Use workspace code**, then **Open workspace** with the prefilled reviewer code. **Review request** shows the extraction plan. **Run live extraction example** starts or opens the shared job on X Layer testnet. Visitors share one live extraction per UTC day with a 2.00 dUSD fee cap.
+
+Use the private code from your invitation to fund custom jobs and see workspace history. Vercel serves the workspace and its public preview. Railway runs the X Layer testnet coordinator. [Open Routemill](https://routemill.vercel.app/) · [Testnet setup](docs/xlayer-testnet.md)
 
 ## What you can do today
 
@@ -274,7 +276,7 @@ The next live milestone is to verify competing offers from three independently o
 | [test/](test/) | Escrow, routing, provider and recovery tests with Anvil fixtures |
 | [scripts/](scripts/) | Contract compilation, deployment preparation and checks, solver process, agent discovery and the X Layer fork check |
 | [web/app/](web/app/) | Browser workspace and HTTP entry point |
-| [web/app/api/](web/app/api/) | Operator and provider API routes |
+| [web/app/api/](web/app/api/) | Operator, buyer and provider routes, and the Vercel preview endpoint |
 | [web/lib/](web/lib/) | Routing, offers, capability schemas, provider adapters and state |
 | [routemill-tapeout/](routemill-tapeout/) | Acceptance policy, circuit verification and integration guide |
 | [docs/](docs/) | Banner, architecture, capability guide and attributions |

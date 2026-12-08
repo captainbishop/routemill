@@ -34,13 +34,16 @@ When the writing executor requires an additional payment, the adapter sends a si
 
 ## Hosted workspace boundary
 
-Vercel serves the browser app. Railway runs the X Layer testnet coordinator and the Rooms extraction adapter. The browser sends requests to the buyer endpoint over HTTPS. The frontend build sets the allowed API origin in its content security policy.
+Vercel serves the browser app and the `/api/preview` function. Railway runs the X Layer testnet coordinator and the Rooms extraction adapter. The browser uses the Vercel function for public preview and connects directly to the buyer endpoint for private workspace actions. The frontend build restricts those connections through its content security policy.
 
 | Listener | Access |
 | --- | --- |
+| Public preview | Connected testnet capabilities, request plans and a fixed live extraction example. Visitors use the prefilled reviewer code to load the example. |
 | Operator | Local endpoint for agent discovery, approvals and workspace operation. The operator uses a dedicated credential. |
 | Hosted buyer | Request, job history, result review and refund routes. The listener requires the configured browser origin and a separate workspace code. |
 | Provider | Availability, job feeds, bids and result proofs. Provider wallets sign their requests and are approved for specific capabilities. |
+
+A reviewer can plan requests against the live pool and run the published extraction. The preview function keeps the buyer credential in Vercel's server environment and forwards only catalog, planning and fixed example requests. The coordinator uses a shared request ID for the UTC day to make retries idempotent. Example funding is capped at 2.00 dUSD on X Layer testnet. A signed ticket scopes progress and receipt views to the example job. Custom funding and workspace history are available through private buyer sign-in. [Preview endpoint](../web/app/api/buyer-preview.ts)
 
 The public HTTPS proxy forwards job requests to the buyer listener. The operator and provider listeners bind to loopback. Railway keeps the job journal and adapter state on a private volume so the processes can recover after a restart. Run one coordinator per state directory and use a separate HTTPS proxy when connecting remote providers. [Hosted deployment](xlayer-testnet.md#host-the-buyer-workspace-on-vercel)
 

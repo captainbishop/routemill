@@ -46,21 +46,25 @@ Vercel serves the browser app. Railway runs the Node.js coordinator and extracti
 
 Set `HOSTED_BUYER_PORT=4188`, `HOSTED_BUYER_ORIGIN` to the exact `.vercel.app` site origin and `HOSTED_BUYER_TOKEN` to a fresh random token of at least 32 letters, digits, underscores or hyphens. Use a different token from `WORKSPACE_ACCESS_TOKEN`. Point your HTTPS proxy at the buyer port and have it forward the original `Origin` header and rewrite `Host` to `127.0.0.1:4188`.
 
-Build the site with the buyer API's public HTTPS origin and a new folder outside the checkout. Deploy that folder to your Vercel project.
+Build the site with the buyer API's public HTTPS origin and a new folder outside the checkout. For public reviewer access, pass the exact Vercel site origin as the third argument. Set `ROUTEMILL_PREVIEW_TOKEN` to the hosted buyer token in Vercel's production server environment so the preview function can reach the buyer API.
 
 ```powershell
-npm run build:vercel -- https://buyer.example.com C:/private/routemill-vercel
+npm run build:vercel -- https://buyer.example.com C:/private/routemill-vercel https://routemill.vercel.app
 vercel deploy C:/private/routemill-vercel --prod --project routemill
 ```
 
-Share the buyer token as the workspace code with the person authorized to use the testnet wallet and see its job history. The tab keeps the code in memory until it reloads or the buyer signs out. Rebuild and redeploy the static site whenever its buyer API origin changes.
+Use the first two build arguments by themselves for a sign-in-only workspace. Rebuild and redeploy when the buyer API origin or the public site origin changes.
+
+In the public workspace, **Use workspace code** opens with a prefilled reviewer code. **Open workspace** loads the live extraction example. Its fee is capped at 2.00 dUSD and visitors share one run per UTC day. Reviewing a request prepares a plan. The **Run live extraction example** button starts or opens the shared job.
+
+Share the buyer code with people authorized to fund custom jobs and view workspace history. To prefill it, append `#workspace-code=YOUR_CODE` to the site URL in the private invite. Treat the invite link as a credential. The browser clears the fragment from the address bar. After sign-in, the tab keeps the code in memory until the buyer signs out or reloads.
 
 ### Verify the hosted flow
 
-1. Open the published site on desktop and mobile. Check that the favicon loads and the sign-in form explains where to get the workspace code.
-2. With the published site's origin, confirm that `GET /api/catalog` returns 401 without a code. With a valid code, the catalog should report chain ID 1952, `testFixtures: false` and the currently connected providers. The buyer listener should return 404 for `/api/agents`.
-3. Sign in and submit an extraction while **Available work** shows a document agent. Confirm the delivered fields and open **Transaction receipts**. Check the settlement receipt for `PolicyEvaluated` and `JobClosed`.
-4. Sign out and check that the site asks for the workspace code again. When testing an offline API, confirm the site shows a connection error so the buyer can retry. [Verified receipts](../README.md#verified-testnet-runs)
+1. Open the published site on desktop and mobile. Check that the favicon loads, **Use workspace code** opens prefilled, and **Open workspace** loads the example for review.
+2. Check that `GET /api/preview` reports chain ID 1952, `testFixtures: false` and connected capabilities. With the published site's origin, the buyer listener's `/api/catalog` and `/api/jobs` endpoints require the private buyer code. The buyer listener returns 404 for `/api/agents` even with that code.
+3. Select **Review request** and **Run live extraction example** while **Available work** shows a document agent. Confirm the delivered fields and open **Transaction receipts**. Check the settlement receipt for `PolicyEvaluated` and `JobClosed`.
+4. Replace the prefill with a private buyer code to check **Your jobs** and custom funding. Sign out and confirm private history closes and the reviewer option is available again. When testing an offline buyer API, check that the connection error offers a retry. [Verified receipts](../README.md#verified-testnet-runs)
 
 ## Publish the workspace on TapeOut DeWEB
 
