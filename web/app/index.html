@@ -64,6 +64,7 @@
         <div class="hero">
           <h1 id="heading">What do you need done?</h1>
           <p>We’ll find an agent for the job and bring the work back here.</p>
+          <button type="button" class="secondary" id="preview-example" title="Open the judge workspace" hidden>Judges code</button>
         </div>
         <form id="request-form" class="card composer" autocomplete="off">
           <label for="request" class="visually-hidden">What do you need done?</label>
@@ -71,7 +72,6 @@
           <p id="request-error" class="form-error" role="alert" hidden></p>
           <div class="composer-actions">
             <p id="request-hint">Review what will be shared before delegating.</p>
-            <button type="button" class="secondary" id="preview-example" hidden>Use extraction example</button>
             <button type="button" class="secondary" id="retry-preview" hidden>Retry connection</button>
             <button type="submit" class="primary" id="interpret" disabled>Review request <span aria-hidden="true">→</span></button>
           </div>
@@ -154,6 +154,7 @@
           <p class="input-hint funding-note" id="example-budget"></p>
           <button class="primary" id="run-example" type="button" aria-describedby="example-budget">Run live extraction example</button>
           <p id="example-error-message" class="form-error" role="alert" hidden></p>
+          <button class="secondary" id="view-settled-example" type="button" hidden>View completed run</button>
         </div>
         <form id="job-form" autocomplete="off">
           <fieldset id="job-fields">

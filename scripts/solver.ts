@@ -67,8 +67,13 @@ const supplied = suppliedFile ? z.object({ work: commissionWorkSchema, artifact:
 const executor = live || (fixtures && process.argv.includes("--integration-executor")) ? process.env.SOLVER_EXECUTOR_URL : undefined;
 const executorUrl = executor ? new URL(executor) : undefined;
 const a2aFile = live ? process.env.SOLVER_A2A_FILE : undefined;
+const builtInExtractor = process.env.SOLVER_BUILTIN_EXTRACTOR === "1";
 if (executorUrl && a2aFile) throw new Error("Configure one executor per solver wallet.");
-const hasExecutor = Boolean(executorUrl || a2aFile);
+if (builtInExtractor && (!live || network.data !== "testnet" || !localCoordinator ||
+  capabilityList.length !== 1 || capabilityList[0] !== extractCapability || executorUrl || a2aFile)) {
+  throw new Error("The built-in extractor requires a local X Layer testnet coordinator and only data.extract.json.");
+}
+const hasExecutor = Boolean(executorUrl || a2aFile || builtInExtractor);
 for (const capability of capabilityList) {
   if (capability.startsWith("commission.") && !hasExecutor && capability !== supplied?.work.capability) {
     throw new Error("Connect an executor for this capability.");
@@ -216,7 +221,7 @@ async function requestDeliverable(job: QueueItem, work: Work) {
   if (timeLeft <= 0) return;
   const token = live ? process.env.SOLVER_EXECUTOR_TOKEN : undefined;
   try {
-    const result = executorUrl ? await providerJson(executorUrl, {
+    const result = builtInExtractor ? solveArtifact(work) : executorUrl ? await providerJson(executorUrl, {
         method: "POST", signal: AbortSignal.timeout(timeLeft),
         headers: { "Content-Type": "application/json", "Idempotency-Key": job.id,
           ...(token ? { Authorization: "Bearer " + token } : {}) },

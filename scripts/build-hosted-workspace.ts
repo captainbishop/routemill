@@ -1,5 +1,6 @@
 import { mkdir, open, readFile, realpath, rmdir, unlink } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
+import { publicExampleWork } from "../web/app/api/buyer-preview.ts";
 import { isRepositoryPath } from "../web/lib/repository.ts";
 
 const vercel = process.argv[2] === "--vercel";
@@ -67,8 +68,10 @@ if (vercel) {
 }
 if (previewOrigin) {
   const preview = await readFile(new URL("api/buyer-preview.ts", source), "utf8");
+  const { workCommitment } = await import("../web/lib/work.ts");
   files.push([join(previewDir, "preview.ts"), preview + "\nexport default createBuyerPreview(" +
-    JSON.stringify(api.origin) + ", " + JSON.stringify(previewOrigin) + ", process.env.ROUTEMILL_PREVIEW_TOKEN);\n"]);
+    JSON.stringify(api.origin) + ", " + JSON.stringify(previewOrigin) + ", process.env.ROUTEMILL_PREVIEW_TOKEN, " +
+    JSON.stringify(workCommitment(publicExampleWork)) + ");\n"]);
 }
 const created: string[] = [];
 await mkdir(output);

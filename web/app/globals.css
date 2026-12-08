@@ -86,6 +86,7 @@ main { padding-bottom: max(36px, env(safe-area-inset-bottom)); }
 .hero { padding-bottom: 28px; }
 h1 { margin: 0; font: 720 clamp(39px, 5.3vw, 76px)/1 var(--display); letter-spacing: -.064em; text-wrap: balance; }
 .hero p { max-width: 34rem; margin: 17px 0 0; color: var(--muted); font-size: 17px; line-height: 1.6; }
+#preview-example { margin-top: 16px; }
 .composer { padding: 9px 12px 12px; border-color: #c4cbbd; box-shadow: 0 2px 4px #20241f09; }
 .composer:focus-within { border-color: #6d8056; }
 .composer textarea {

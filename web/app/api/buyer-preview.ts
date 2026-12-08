@@ -3,29 +3,33 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 const maxRequestBytes = 49152;
 const noStore = { "Cache-Control": "no-store" };
 const document = "Project: Nightwatch\nRelease: 2.4\nOwner: Platform";
+export const publicExampleWork = { capability: "data.extract.json" as const, document };
 const example = {
   outcome: "Extract the project, release, and owner into JSON.\n" + document,
-  work: { capability: "data.extract.json", document },
+  work: publicExampleWork,
   maxFee: "2.00",
   minutes: 4,
+  dailyLimit: 3,
   rule: "Project, release, and owner must match the source exactly.",
 };
 const intentId = /^0x[a-f0-9]{64}$/;
+const judgeSessionId = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const unavailable = () => Response.json({ error: "Routemill couldn’t reach the live agent pool. Try again shortly." },
   { status: 503, headers: noStore });
 const exampleUnavailable = () => Response.json({ error: "This shared example is unavailable." }, { status: 404, headers: noStore });
 
-function dailyExampleId() {
-  const day = new Date().toISOString().slice(0, 10);
-  const bytes = createHash("sha256").update("routemill-live-extraction-example:" + day).digest();
+function dailyExampleId(day: string, slot: number) {
+  const key = "routemill-live-extraction-example:" + day + (slot ? ":judge:" + slot : "");
+  const bytes = createHash("sha256").update(key).digest();
   bytes[6] = (bytes[6] & 0x0f) | 0x40;
   bytes[8] = (bytes[8] & 0x3f) | 0x80;
   const hex = bytes.subarray(0, 16).toString("hex");
   return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-");
 }
 
-function exampleProof(code: string, id: string) {
-  return createHmac("sha256", code).update("routemill-example-result:" + id).digest();
+function exampleProof(code: string, id: string, judge?: string) {
+  const scope = judge ? "routemill-judge-result:" + judge + ":" : "routemill-example-result:";
+  return createHmac("sha256", code).update(scope + id).digest();
 }
 
 function exampleBid({ name, solver, fee, etaSeconds, score }: Record<string, unknown>) {
@@ -58,7 +62,7 @@ async function readPreviewBody(request: Request) {
   }
 }
 
-export function createBuyerPreview(apiOrigin: string, siteOrigin: string, code: string | undefined) {
+export function createBuyerPreview(apiOrigin: string, siteOrigin: string, code: string | undefined, publicSpecHash?: string) {
   type UpstreamOptions = { method?: string; body?: string; headers?: Record<string, string> };
   function forward(request: Request, path: string, options: UpstreamOptions = {}, timeout = 7000) {
     return fetch(apiOrigin + path, {
@@ -67,38 +71,79 @@ export function createBuyerPreview(apiOrigin: string, siteOrigin: string, code: 
     });
   }
 
-  async function startExample(request: Request, access: string, body: string) {
+  async function startExample(request: Request, access: string, body: string, judge?: string) {
     let input: unknown;
     try { input = JSON.parse(body); } catch { input = undefined; }
-    if (!input || typeof input !== "object" || Array.isArray(input) || Object.keys(input).length) {
+    let work = example.work;
+    if (judge) {
+      const source = input && typeof input === "object" && Object.keys(input).length === 1 &&
+        "document" in input && typeof input.document === "string" ? input.document.trim() : "";
+      // Include the browser's run reference in the work commitment so another judge can't claim the same request ID.
+      const reference = createHmac("sha256", access).update("routemill-judge-work:" + judge).digest("hex");
+      const document = source + "\nRun reference: " + reference;
+      if (!source || document.length > 1500 || !document.isWellFormed()) {
+        return Response.json({ error: "Use a short test document with Project, Release and Owner lines." }, { status: 400, headers: noStore });
+      }
+      work = { ...work, document };
+    } else if (!input || typeof input !== "object" || Array.isArray(input) || Object.keys(input).length) {
       return Response.json({ error: "Run the shared extraction with its displayed example inputs." }, { status: 400, headers: noStore });
     }
-    const requestId = dailyExampleId();
+    const day = new Date().toISOString().slice(0, 10);
     const catalogResponse = await forward(request, "/api/catalog");
     if (!catalogResponse.ok) return unavailable();
     const catalog = await catalogResponse.json();
     if (!xLayerTestnet(catalog) || catalog.tokenSymbol !== "dUSD" ||
       typeof catalog.sessionId !== "string" || !catalog.sessionId) return unavailable();
-    // The coordinator journals request IDs before funding, including concurrent retries and restarts.
-    const { work, maxFee, minutes } = example;
-    const response = await forward(request, "/api/intents", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-Workspace-Deployment": catalog.sessionId },
-      body: JSON.stringify({ work, maxFee, minutes, selection: "balanced", requestId }),
-    }, 24000);
-    if (response.status === 409) {
-      return Response.json({ error: "The example can’t start right now. Check agent availability and try again." },
-        { status: 409, headers: noStore });
+    // Keep the original shared slot first so old runs and concurrent retries keep their request IDs.
+    const { maxFee, minutes } = example;
+    const slots = judge ? example.dailyLimit : 1;
+    for (let slot = 0; slot < slots; slot++) {
+      const response = await forward(request, "/api/intents", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Workspace-Deployment": catalog.sessionId },
+        body: JSON.stringify({ work, maxFee, minutes, selection: "balanced", requestId: dailyExampleId(day, slot) }),
+      }, 24000);
+      if (judge && response.status === 400) {
+        return Response.json({ error: "Use exactly one nonempty Project, Release and Owner line." }, { status: 400, headers: noStore });
+      }
+      if (response.status === 409) {
+        const conflict = await response.json().catch(() => undefined);
+        if (typeof conflict?.error === "string" && conflict.error.startsWith("This confirmation was already used")) continue;
+        return Response.json({ error: "The extraction can’t start right now. Check agent availability and try again." },
+          { status: 409, headers: noStore });
+      }
+      if (response.status !== 202) return unavailable();
+      const { id } = await response.json();
+      if (typeof id !== "string" || !intentId.test(id)) return unavailable();
+      return Response.json({ id, ticket: id + "." + exampleProof(access, id, judge).toString("hex") }, { status: 202, headers: noStore });
     }
-    if (response.status !== 202) return unavailable();
-    const { id } = await response.json();
-    if (typeof id !== "string" || !intentId.test(id)) return unavailable();
-    return Response.json({ id, ticket: id + "." + exampleProof(access, id).toString("hex") }, { status: 202, headers: noStore });
+    return Response.json({ error: "Today’s sponsored extractions are reserved. You can open a completed testnet run below.",
+      code: "daily-run-reserved" }, { status: 409, headers: noStore });
   }
 
-  async function readExample(request: Request, access: string) {
+  async function openSettledExample(request: Request, access: string) {
+    if (!publicSpecHash) return exampleUnavailable();
+    const [catalog, history] = await Promise.all([forward(request, "/api/catalog"), forward(request, "/api/jobs")]);
+    if (!catalog.ok || !history.ok) return unavailable();
+    const config = await catalog.json();
+    if (!xLayerTestnet(config) || config.tokenSymbol !== "dUSD") return unavailable();
+    const jobs: { id: string; capability: string; status: string; openedAt: number }[] = await history.json();
+    const recent = jobs.filter((job) => job.capability === example.work.capability && job.status === "paid" && intentId.test(job.id))
+      .sort((a, b) => b.openedAt - a.openedAt).slice(0, 8);
+    const details = await Promise.all(recent.map(async ({ id }) => {
+      const response = await forward(request, "/api/intents/" + id);
+      return response.ok ? await response.json() : undefined;
+    }));
+    const saved = details.find((job, index) => job?.id === recent[index].id && job.status === "paid" &&
+      job.specHash === publicSpecHash && job.policyEvaluated === true && intentId.test(job.settlement?.transaction ?? ""));
+    if (!saved) return exampleUnavailable();
+    const { id } = saved;
+    return Response.json({ id, ticket: id + "." + exampleProof(access, id).toString("hex") }, { headers: noStore });
+  }
+
+  async function readExample(request: Request, access: string, judge?: string) {
     const ticket = /^(0x[a-f0-9]{64})\.([a-f0-9]{64})$/.exec(request.headers.get("X-Routemill-Example") ?? "");
-    if (!ticket || !timingSafeEqual(exampleProof(access, ticket[1]), Buffer.from(ticket[2], "hex"))) return exampleUnavailable();
+    if (!ticket || !timingSafeEqual(exampleProof(access, ticket[1], judge), Buffer.from(ticket[2], "hex"))) return exampleUnavailable();
     const response = await forward(request, "/api/intents/" + ticket[1]);
     if (response.status === 404) return exampleUnavailable();
     if (!response.ok) return unavailable();
@@ -108,7 +153,7 @@ export function createBuyerPreview(apiOrigin: string, siteOrigin: string, code: 
     if (id !== ticket[1] || capability !== example.work.capability) return exampleUnavailable();
     return Response.json({ id, status, capability, specHash, selection, weights, maxFee, deadline, activities, openedAt,
       responses, selectionPending, bids: bids.map(exampleBid), excludedBids, winner: winner && exampleBid(winner), award, funding, policyEvaluated, evidence,
-      settlement, paymentRequired, publicExample: true }, { headers: noStore });
+      settlement, paymentRequired, publicExample: true, ...(judge ? { judgeRun: true } : {}) }, { headers: noStore });
   }
 
   return {
@@ -118,17 +163,25 @@ export function createBuyerPreview(apiOrigin: string, siteOrigin: string, code: 
         return Response.json({ error: "Page unavailable." }, { status: 404, headers: noStore });
       }
       const origin = request.headers.get("Origin");
-      const sharedExample = url.searchParams.get("example") === "1";
-      if (origin !== siteOrigin && (origin || (sharedExample && request.method === "POST"))) {
+      const judgeAccess = url.searchParams.get("judge") === "1";
+      const judge = judgeAccess ? request.headers.get("X-Routemill-Judge") ?? "" : undefined;
+      const exampleAction = url.searchParams.get("example");
+      const exampleRun = judgeAccess || exampleAction === "1";
+      const settled = !judgeAccess && exampleAction === "settled";
+      if (origin !== siteOrigin && (origin || (exampleRun && request.method === "POST"))) {
         return Response.json({ error: "Open the published workspace." }, { status: 403, headers: noStore });
       }
+      if (judgeAccess && !judgeSessionId.test(judge ?? "")) {
+        return Response.json({ error: "Open the judge workspace again." }, { status: 403, headers: noStore });
+      }
       const routing = request.method === "POST";
-      if (request.method !== "GET" && !routing) {
-        return Response.json({ error: "Method unavailable." }, { status: 405, headers: { ...noStore, Allow: "GET, POST" } });
+      if (request.method !== "GET" && (!routing || settled)) {
+        return Response.json({ error: "Method unavailable." }, { status: 405, headers: { ...noStore, Allow: settled ? "GET" : "GET, POST" } });
       }
       if (!code) return unavailable();
       try {
-        if (sharedExample && !routing) return await readExample(request, code);
+        if (settled) return await openSettledExample(request, code);
+        if (exampleRun && !routing) return await readExample(request, code, judge);
         let body: string | undefined;
         const headers: Record<string, string> = {};
         if (routing) {
@@ -139,7 +192,7 @@ export function createBuyerPreview(apiOrigin: string, siteOrigin: string, code: 
           if (body === undefined) {
             return Response.json({ error: "Request is too large." }, { status: 413, headers: noStore });
           }
-          if (sharedExample) return await startExample(request, code, body);
+          if (exampleRun) return await startExample(request, code, body, judge);
           headers["Content-Type"] = "application/json";
         }
         const path = routing ? "/api/route" : "/api/catalog";

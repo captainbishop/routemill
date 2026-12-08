@@ -14,8 +14,12 @@ const buyerPreview = buyerApi && document.querySelector('meta[name="routemill-pu
 const buyerDialog = $("buyer-access-dialog");
 const reviewerCode = "ROUTEMILL-REVIEW";
 const exampleEndpoint = "/api/preview?example=1";
+const settledExampleEndpoint = "/api/preview?example=settled";
+const judgeEndpoint = "/api/preview?judge=1";
+const settledExampleButton = $("view-settled-example");
 let buyerToken;
 let liveExample;
+let judgeSession;
 let routePending = false;
 let proposal;
 let draftRequestId;
@@ -76,11 +80,12 @@ const extractTask = "data.extract.json";
 const expressionTask = "code.implement.expression";
 const activeStatuses = ["funding", "matching", "awarded", "verifying", "awaiting_review", "interrupted"];
 const buyerJobs = Object.create(null);
-let jobStorage = buyerApi ? {
+const buyerStorage = {
   getItem: (key) => buyerJobs[key] ?? null,
   setItem: (key, data) => { buyerJobs[key] = data; },
   removeItem: (key) => { delete buyerJobs[key]; },
-} : sessionStorage;
+};
+let jobStorage = buyerApi ? buyerStorage : sessionStorage;
 const legacyStoragePrefix = "agent-intents.";
 const legacyReviewKey = legacyStoragePrefix + "review-key";
 let storagePrefix = "routemill.";
@@ -88,6 +93,7 @@ const activeJobKey = () => storagePrefix + "active-job";
 const reviewKeyName = (id) => storagePrefix + "review-key." + id;
 const savedReviewKey = (id) => jobStorage.getItem(reviewKeyName(id));
 const historyPrefix = () => storagePrefix + "job.";
+const judgeTicketName = (id) => storagePrefix + "judge-ticket." + id;
 const jobId = /^0x[\da-f]{64}$/;
 
 const escape = (input) => String(input ?? "").replace(/[&<>"']/g, (key) => ({
@@ -132,7 +138,7 @@ function feeAmount(input) {
 }
 
 async function api(path, options, code = buyerToken) {
-  const previewPath = buyerPreview && (path === exampleEndpoint ? path :
+  const previewPath = buyerPreview && (path === exampleEndpoint || path === judgeEndpoint || path === settledExampleEndpoint ? path :
     !code && (path === "/api/catalog" || path === "/api/route") ? "/api/preview" : undefined);
   if (workspaceDeployment && !previewPath) {
     options = { ...options, headers: { ...options?.headers, "X-Workspace-Deployment": workspaceDeployment } };
@@ -150,6 +156,7 @@ async function api(path, options, code = buyerToken) {
   if (!response.ok) {
     const error = new Error(data.error || "The workspace couldn’t complete this request.");
     error.status = response.status;
+    error.code = data.code;
     throw error;
   }
   return data;
@@ -336,6 +343,7 @@ async function reviewRegistryWallet(event) {
 }
 
 function renderWorkAvailability(config) {
+  $("preview-example").hidden = !buyerPreview || !liveExample || Boolean(buyerToken || judgeSession);
   const tasks = config ? [...definitions].flatMap(([id, { title }]) => {
     const agents = config.availability[id] ?? 0;
     return agents ? [{ title, agents }] : [];
@@ -343,7 +351,6 @@ function renderWorkAvailability(config) {
   const version = JSON.stringify([config?.eligible, tasks]);
   if (version === availabilityVersion) return;
   availabilityVersion = version;
-  $("preview-example").hidden = !buyerPreview || !liveExample;
   $("pool-count").textContent = config ? connectedAgents(config.eligible) : "Couldn’t check connected agents.";
   $("available-tasks").hidden = !tasks.length;
   $("available-tasks").innerHTML = availabilityRows(tasks.slice(0, 4));
@@ -387,7 +394,7 @@ async function refreshAgentPool() {
 
 function knownJobs() {
   const prefix = historyPrefix();
-  return Object.keys(buyerApi ? buyerJobs : jobStorage).flatMap((key) => {
+  return Object.keys(jobStorage === buyerStorage ? buyerJobs : jobStorage).flatMap((key) => {
     if (!key.startsWith(prefix)) return [];
     const id = key.slice(prefix.length);
     if (!jobId.test(id)) return [];
@@ -514,12 +521,16 @@ function openBuyerAccess(prefillReviewer = false) {
 }
 
 function openJob(id, moveFocus = false, exampleTicket) {
+  const guestRun = exampleTicket ? { path: exampleEndpoint, headers: { "X-Routemill-Example": exampleTicket } } :
+    judgeSession && { path: judgeEndpoint, headers: {
+    "X-Routemill-Judge": judgeSession, "X-Routemill-Example": jobStorage.getItem(judgeTicketName(id)) ?? "",
+  } };
   const version = ++viewVersion;
   currentJob = id;
   lastRender = undefined;
   reviewContext = undefined;
   closeDraftForm();
-  jobStorage.setItem(activeJobKey(), id);
+  if (!judgeSession || !exampleTicket) jobStorage.setItem(activeJobKey(), id);
   showView("job-view");
   jobHistory.open = false;
   $("routing-details").open = false;
@@ -540,7 +551,7 @@ function openJob(id, moveFocus = false, exampleTicket) {
   reconnecting = false;
   renderHistory();
   if (moveFocus) $("activity-title").focus();
-  return poll(id, version, exampleTicket);
+  return poll(id, version, guestRun);
 }
 
 function step(number, title, text, status, extra = "") {
@@ -635,12 +646,12 @@ async function prepareRequest(button, errorId, sample) {
   setError(undefined, errorId);
   const outcome = sample ?? requestInput.value.trim();
   const deployment = workspaceDeployment;
-  const exampleRequest = buyerPreview && !buyerToken && outcome === liveExample?.outcome &&
-    !sample && !Object.keys(routeDetails).length;
+  const exampleRequest = buyerPreview && !buyerToken && !judgeSession && outcome === liveExample?.outcome &&
+    (sample !== undefined || !Object.keys(routeDetails).length);
   try {
     let route = await api("/api/route", post({ outcome, details: sample ? {} : routeDetails }));
     if (deployment !== workspaceDeployment) return;
-    if (sample && route.status !== "ready") {
+    if (sample && !exampleRequest && route.status !== "ready") {
       setError(route.status === "unavailable" ? "No connected agent can run this sample right now. Try again later." :
         "This sample is unavailable. Try another sample or write your own request.", errorId);
       return;
@@ -662,6 +673,11 @@ async function prepareRequest(button, errorId, sample) {
       showQuestions(route.title, route.message, route.fields);
       return;
     }
+    const judgeExtraction = Boolean(judgeSession);
+    if (judgeExtraction && (route.work.capability !== extractTask || route.handoff)) {
+      setError("The judge workspace runs document extraction. Enter a document with Project, Release and Owner lines.", errorId);
+      return;
+    }
 
     const priority = $("selection").closest("details");
     if (sample) {
@@ -671,13 +687,19 @@ async function prepareRequest(button, errorId, sample) {
     }
     const publicExample = Boolean(exampleRequest && route.work.capability === extractTask &&
       route.work.document === liveExample.work.document);
-    proposal = { ...route, deployment, sample: Boolean(sample), publicExample, requestId: live || route.handoff ? crypto.randomUUID() : undefined };
-    form.hidden = publicExample;
-    $("example-delegation").hidden = !publicExample;
-    if (publicExample) {
+    proposal = { ...route, deployment, sample: Boolean(sample), publicExample, judgeExtraction,
+      requestId: live || route.handoff ? crypto.randomUUID() : undefined };
+    const sponsored = publicExample || judgeExtraction;
+    form.hidden = sponsored;
+    $("example-delegation").hidden = !sponsored;
+    if (sponsored) {
       $("example-acceptance").textContent = route.rule;
       $("example-budget").textContent = "Routemill covers up to " + liveExample.maxFee + " testnet " + tokenSymbol +
-        " for the " + liveExample.minutes + "-minute example. Visitors share one live run per day.";
+        " for this " + liveExample.minutes + "-minute run." + (judgeExtraction ?
+          " Visitors share up to " + liveExample.dailyLimit + " sponsored runs per UTC day. Use a public test document." :
+          " The fixed example uses one shared slot per UTC day.");
+      $("run-example").textContent = judgeExtraction ? "Delegate testnet extraction" : "Run live extraction example";
+      settledExampleButton.hidden = true;
       setError(undefined, "example-error-message");
     }
     $("confirmation-back").textContent = sample ? "← Back to your request" : "← Edit request";
@@ -780,7 +802,7 @@ function showArtifact({ artifact, checks }) {
 }
 
 function render(job) {
-  rememberJob(job);
+  if (!judgeSession || !job.publicExample || job.judgeRun) rememberJob(job);
   renderHistory();
   const [phase, tone, stage] = phases[job.status];
   const paymentPaused = job.status === "interrupted" && job.paymentRequired;
@@ -794,7 +816,7 @@ function render(job) {
   if (state.textContent !== label) $("announcement").textContent = label;
   state.textContent = label;
   state.className = "state " + tone;
-  $("activity-title").textContent = job.publicExample ? "Live extraction example" : job.parent ?
+  $("activity-title").textContent = job.judgeRun ? "Testnet extraction" : job.publicExample ? "Live extraction example" : job.parent ?
     "Draft the release update" : definitions.get(job.capability)?.title ?? "Delegated task";
   $("activity-kind").textContent = job.status === "awarded" && job.winner ?
     job.winner.name + " is working on your task." : progressCopy[job.status] ?? "";
@@ -1006,11 +1028,11 @@ draftForm.addEventListener("submit", async (event) => {
   }
 });
 
-async function poll(id, version, exampleTicket) {
+async function poll(id, version, guestRun) {
   if (version !== viewVersion) return;
   clearTimeout(pollTimer);
   try {
-    const job = exampleTicket ? await api(exampleEndpoint, { headers: { "X-Routemill-Example": exampleTicket } }) :
+    const job = guestRun ? await api(guestRun.path, { headers: guestRun.headers }) :
       await api("/api/intents/" + id);
     if (version !== viewVersion) return;
     if (job.buyerReview && !job.settlement && reviewContext?.id !== id) {
@@ -1033,8 +1055,8 @@ async function poll(id, version, exampleTicket) {
     render(job);
     if (activeStatuses.includes(job.status) || activeStatuses.includes(job.handoff?.status) || job.handoff?.status === "waiting" ||
       (job.handoff?.status === "expired" && Date.now() < job.handoff.deadline * 1000)) {
-      const delay = exampleTicket || !activeStatuses.includes(job.status) || ["interrupted", "awaiting_review"].includes(job.status) ? 1500 : 300;
-      pollTimer = setTimeout(() => void poll(id, version, exampleTicket), delay);
+      const delay = guestRun || !activeStatuses.includes(job.status) || ["interrupted", "awaiting_review"].includes(job.status) ? 1500 : 300;
+      pollTimer = setTimeout(() => void poll(id, version, guestRun), delay);
     }
   } catch (error) {
     if (version !== viewVersion) return;
@@ -1042,6 +1064,7 @@ async function poll(id, version, exampleTicket) {
       if (jobStorage.getItem(activeJobKey()) === id) jobStorage.removeItem(activeJobKey());
       jobStorage.removeItem(reviewKeyName(id));
       jobStorage.removeItem(historyPrefix() + id);
+      if (judgeSession) jobStorage.removeItem(judgeTicketName(id));
       clearJobView();
       setError("This job is unavailable in this workspace.", "request-error");
       requestInput.focus();
@@ -1049,33 +1072,59 @@ async function poll(id, version, exampleTicket) {
     }
     reconnecting = true;
     setError("Reconnecting to the same job…", "activity-error");
-    pollTimer = setTimeout(() => void poll(id, version, exampleTicket), 1200);
+    pollTimer = setTimeout(() => void poll(id, version, guestRun), 1200);
   }
 }
 
 $("run-example").addEventListener("click", async (event) => {
-  if (posting || routePending || !proposal?.publicExample) return;
+  if (posting || routePending || !(proposal?.publicExample || proposal?.judgeExtraction)) return;
   const button = event.currentTarget;
+  const { sample, judgeExtraction, work } = proposal;
+  const label = button.textContent;
   posting = true;
   button.setAttribute("aria-disabled", "true");
-  button.textContent = "Starting live example…";
+  button.textContent = judgeExtraction ? "Funding testnet escrow…" : "Starting live example…";
+  settledExampleButton.hidden = true;
   setError(undefined, "example-error-message");
   try {
-    const { id, ticket } = await api(exampleEndpoint, { ...post({}), signal: AbortSignal.timeout(33000) });
-    resetRequest();
-    await openJob(id, true, ticket);
+    const options = post(judgeExtraction ? { document: work.document } : {});
+    if (judgeExtraction) options.headers["X-Routemill-Judge"] = judgeSession;
+    const { id, ticket } = await api(judgeExtraction ? judgeEndpoint : exampleEndpoint,
+      { ...options, signal: AbortSignal.timeout(33000) });
+    if (judgeExtraction) {
+      jobStorage.setItem(judgeTicketName(id), ticket);
+      rememberJob({ id, capability: work.capability, openedAt: Date.now(), status: "funding" });
+    }
+    if (!sample) resetRequest();
+    await openJob(id, true, judgeExtraction ? undefined : ticket);
   } catch (error) {
+    settledExampleButton.hidden = error.code !== "daily-run-reserved";
     setError(error.message, "example-error-message");
   } finally {
     posting = false;
     button.removeAttribute("aria-disabled");
-    button.textContent = "Run live extraction example";
+    button.textContent = label;
+  }
+});
+
+settledExampleButton.addEventListener("click", async () => {
+  if (posting || routePending || settledExampleButton.hidden) return;
+  posting = true;
+  settledExampleButton.disabled = true;
+  try {
+    const { id, ticket } = await api(settledExampleEndpoint, { signal: AbortSignal.timeout(17000) });
+    await openJob(id, true, ticket);
+  } catch (error) {
+    setError(error.message, "example-error-message");
+  } finally {
+    settledExampleButton.disabled = false;
+    posting = false;
   }
 });
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
-  if (posting || routePending || fields.disabled || !proposal || proposal.publicExample) return;
+  if (posting || routePending || fields.disabled || !proposal || proposal.publicExample || proposal.judgeExtraction) return;
   if (buyerApi && !buyerToken) {
     openBuyerAccess();
     return;
@@ -1435,7 +1484,9 @@ if (buyerApi) {
         if (!workspaceOpened) openWorkspace(config);
         buyerDialog.close();
         if (!$("compose").hidden && !requestInput.value.trim()) {
-          $("preview-example").click();
+          requestInput.value = liveExample.outcome;
+          requestInput.dispatchEvent(new Event("input"));
+          requestInput.focus();
         } else {
           showToast("Reviewer access covers the live extraction example.");
         }
@@ -1495,7 +1546,7 @@ if (buyerApi) {
     if (code === null) return;
     invitation.hash = "";
     history.replaceState(history.state, "", invitation);
-    if (buyerToken || accessAttempt) return;
+    if (buyerToken || judgeSession || accessAttempt) return;
     if (buyerPreview && !buyerDialog.open) {
       open.focus();
       openBuyerAccess();
@@ -1512,9 +1563,34 @@ if (buyerApi) {
   if (buyerPreview) {
     requestInput.placeholder = "Extract the project, release and owner into JSON…";
     $("preview-example").addEventListener("click", () => {
-      if (routePending) return;
-      requestInput.value = liveExample?.outcome ?? examples.extract;
-      requestInput.dispatchEvent(new Event("input"));
+      if (!liveExample || buyerToken || judgeSession || routePending || posting || buyerDialog.open) return;
+      judgeSession = crypto.randomUUID();
+      try {
+        const stored = sessionStorage.getItem("routemill.judge-session");
+        if (stored) judgeSession = stored;
+        sessionStorage.setItem("routemill.judge-session", judgeSession);
+        jobStorage = sessionStorage;
+      } catch {
+        // Keep the current tab usable if browser storage is disabled.
+      }
+      storagePrefix = "routemill.judge." + judgeSession + ".";
+      $("preview-example").hidden = true;
+      open.hidden = true;
+      $("buyer-sign-out").hidden = false;
+      $("buyer-sign-out").textContent = "Leave judge workspace";
+      jobHistory.hidden = false;
+      $("job-empty").textContent = "Jobs you run in this tab will appear here.";
+      $("request-hint").textContent = "Use a public test document with Project, Release and Owner lines.";
+      const saved = jobStorage.getItem(activeJobKey());
+      if (saved && jobId.test(saved) && jobStorage.getItem(judgeTicketName(saved))) {
+        void openJob(saved, true);
+        return;
+      }
+      if (!requestInput.value.trim()) {
+        requestInput.value = liveExample.outcome;
+        requestInput.dispatchEvent(new Event("input"));
+      }
+      renderHistory();
       requestInput.focus();
     });
     void loadPreview();
